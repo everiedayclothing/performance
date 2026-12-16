@@ -1,0 +1,1719 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>
+/* HP: tiap SKU jadi satu kartu, tanpa geser ke samping */
+@media (max-width:640px){
+.tbl{overflow:visible}
+.tbl table,.tbl tbody{display:block;width:100%}
+.tbl thead{display:none}
+.tbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px}
+.tbl tr[hidden]{display:none}
+.tbl tr + tr{border-top:1px solid var(--line)}
+.tbl tr td{display:block;border:0;padding:0;text-align:left;white-space:normal;min-width:0}
+.tbl tr td:first-child{grid-column:1 / -1;font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.tbl tr td:not(:first-child)::before{content:attr(data-l);display:block;font-size:11px;font-weight:500;opacity:.7}
+.tbl tr.vr{padding-left:24px}
+.tbl .lp{display:inline-block;margin-left:6px}
+html .tbl tbody tr td{background:none;border:0;padding:0;text-align:left}
+html .tbl tbody tr td:first-child{padding:0}
+html .tbl tbody tr.pr{background:var(--accent-soft)}
+}
+</style>
+</head><body>
+<title>Little Homie</title>
+<meta name="claude:search" content="Aplikasi pembukuan toko kaos kaki anak Little Homie. Layar depan berisi enam ikon: dana cair, omzet, penghasilan bersih, biaya operasional, performa toko dan modal (SKU dan harga modal). Catat dana cair beserta jumlah pesanan dan biaya operasional, lalu lihat ringkasan dan grafik per bulan dan tahun. Serba pink, mirip buku kas toko online.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;500;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column (max 520px). Home = period picker + 2x3 grid of icon tiles (Dana cair is the filled pink one).
+   Each tile opens a detail page via the URL hash. Dana cair and Biaya have an inline entry form with separate day / month / year selects. */
+:root{
+  --bg:#FFF3F6;
+  --surface:#FFFFFF;
+  --ink:#3B1E2A;
+  --muted:#85616F;
+  --line:#F4D6E0;
+  --accent:#D6336C;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#FFE3EC;
+  --accent-text:#B8225A;
+  --bar:#F7B9CE;
+  --out:#6E4A5B;
+  --out-soft:#F3E6EC;
+  --on-accent:rgba(255,255,255,.2);
+  --rib:rgba(255,255,255,.3);
+  --focus:rgba(214,51,108,.45);--c2:#12A19A;--good:#1B7F45;--bad:#C62828;--good-soft:#DDF3E6;--bad-soft:#FBE0DE;
+  --danger:#B3261E;
+  --shadow:0 14px 30px -14px rgba(184,34,90,.55);
+  --f-display:'Fredoka','Nunito','Trebuchet MS',system-ui,sans-serif;
+  --f-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r-card:22px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1D1017;--surface:#2A1822;--ink:#FCE9F0;--muted:#C29DAC;--line:#432837;
+    --accent:#FF6B9D;--accent-ink:#35091B;--accent-soft:#4B2335;--accent-text:#FF8FB5;
+    --bar:#6A3650;--out:#D6B0BF;--out-soft:#3B2531;--on-accent:rgba(53,9,27,.16);--rib:rgba(53,9,27,.22);
+    --focus:rgba(255,107,157,.6);--c2:#5CD6CC;--good:#6BDB97;--bad:#FF8A80;--good-soft:#1E3A2B;--bad-soft:#4A2222;--danger:#FF9D93;--shadow:0 14px 30px -14px rgba(0,0,0,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1D1017;--surface:#2A1822;--ink:#FCE9F0;--muted:#C29DAC;--line:#432837;
+  --accent:#FF6B9D;--accent-ink:#35091B;--accent-soft:#4B2335;--accent-text:#FF8FB5;
+  --bar:#6A3650;--out:#D6B0BF;--out-soft:#3B2531;--on-accent:rgba(53,9,27,.16);--rib:rgba(53,9,27,.22);
+  --focus:rgba(255,107,157,.6);--c2:#5CD6CC;--good:#6BDB97;--bad:#FF8A80;--good-soft:#1E3A2B;--bad-soft:#4A2222;--danger:#FF9D93;--shadow:0 14px 30px -14px rgba(0,0,0,.7);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font:400 16px/1.45 var(--f-body);
+  padding-block:16px 0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%;
+}
+h1,h2,h3,p{margin:0}
+button,select,input{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h2[tabindex="-1"]:focus{outline:none}
+
+.app{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.stack{display:flex;flex-direction:column;gap:16px}
+
+/* header */
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.logo svg{width:28px;height:28px}
+h1{font:600 26px/1.1 var(--f-display);letter-spacing:.005em}
+.sub{color:var(--muted);font-size:13px}
+
+.banner{background:var(--accent-soft);color:var(--accent-text);border-radius:14px;padding:10px 14px;font-size:14px;display:flex;flex-direction:column;gap:2px}
+.linkbtn{background:none;border:0;padding:6px 0;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer;min-height:32px}
+
+/* period */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:16px}
+.period{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > label,.flabel{font-size:13px;font-weight:700;color:var(--muted)}
+.opt{font-weight:400}
+.sel,.inp{height:52px;width:100%;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;background:var(--bg);color:var(--ink);min-width:0}
+.sel{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D6336C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
+.sel:focus,.inp:focus,.moneybox:focus-within{border-color:var(--accent);outline:3px solid var(--focus)}
+.moneybox{display:flex;align-items:center;gap:8px;height:64px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:0 14px}
+.moneybox span{font:600 20px var(--f-display);color:var(--muted)}
+.moneybox input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:600 28px var(--f-display);padding:0}
+.moneybox.small{height:52px}
+.moneybox.small input{font:500 17px var(--f-body)}
+.moneybox.small span{font:500 15px var(--f-body)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:6px;min-height:156px;padding:16px;border-radius:var(--r-card);background:var(--surface);border:1px solid var(--line);position:relative;min-width:0}
+.tile .ico{width:48px;height:48px;border-radius:16px;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;margin-bottom:6px}
+.tile .ico svg,.ico2 svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tile .tl{font-size:13px;font-weight:700;color:var(--muted)}
+.tile .tv{font:600 19px/1.15 var(--f-display);overflow-wrap:anywhere}
+.tile .ts{font-size:12.5px;color:var(--muted)}
+.tile.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);box-shadow:var(--shadow);overflow:hidden}
+.tile.primary .ico{background:var(--on-accent);color:var(--accent-ink)}
+.tile.primary .tl,.tile.primary .ts{color:var(--accent-ink);opacity:.9}
+.tile.primary::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:repeating-linear-gradient(90deg,var(--rib) 0 3px,transparent 3px 8px)}
+.tile.soon{border-style:dashed;background:transparent}
+.tile.soon .tv{color:var(--muted)}
+.tile:active{transform:scale(.985)}
+
+/* detail pages */
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--accent-text);min-height:44px;align-self:flex-start}
+.back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ptitle{display:flex;align-items:center;gap:12px}
+.ico2{width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;flex:none}
+h2{font:600 22px/1.15 var(--f-display)}
+h3{font:600 17px var(--f-display)}
+.cap{color:var(--muted);font-size:13px}
+
+.hero{position:relative;overflow:hidden;background:var(--accent);color:var(--accent-ink);border-radius:var(--r-card);padding:18px 18px 30px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:repeating-linear-gradient(90deg,var(--rib) 0 3px,transparent 3px 8px)}
+.hlabel{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.92}
+.big{font:600 38px/1.05 var(--f-display);letter-spacing:-.01em;overflow-wrap:anywhere}
+.big .cur{font-size:20px;margin-right:6px;opacity:.9}
+.pill{align-self:flex-start;background:var(--on-accent);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--on-accent);border-radius:14px;padding:10px 12px;min-width:0}
+.stat span{display:block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.92}
+.stat b{display:block;font:600 18px var(--f-display);overflow-wrap:anywhere}
+.plain-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pstat{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.pstat span{display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.pstat b{display:block;font:600 22px/1.2 var(--f-display);margin-top:2px;overflow-wrap:anywhere}
+.pstat i{display:block;font-style:normal;font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* chart */
+.chead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.col{background:none;border:0;padding:4px 0;display:grid;grid-template-rows:112px auto;gap:6px;justify-items:center;cursor:pointer;border-radius:10px;min-width:0}
+.col .plot{width:100%;height:112px;display:flex;align-items:flex-end;justify-content:center}
+.col .bar{width:min(18px,76%);background:var(--bar);border-radius:8px 8px 3px 3px;transition:height .35s}
+.col .bar.zero{background:var(--line);height:3px}
+.col .bar.neg{background:var(--out);height:3px}
+.col .lab{font-size:10.5px;color:var(--muted)}
+.col[aria-current="true"] .bar:not(.zero):not(.neg){background:var(--accent)}
+.col[aria-current="true"] .lab{color:var(--ink);font-weight:700}
+.chartnote{margin-top:6px;font-size:13px;color:var(--muted)}
+.chartnote b{color:var(--ink)}
+
+/* breakdown */
+.brk{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.brow{display:flex;flex-direction:column;gap:5px}
+.brow .bt{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.brow .bt b{font-variant-numeric:tabular-nums}
+.meter{height:8px;border-radius:8px;background:var(--accent-soft);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:8px}
+
+/* form */
+.form{display:flex;flex-direction:column;gap:14px}
+.date3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr);gap:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text);font-weight:700}
+.ferr{color:var(--danger);font-size:14px;font-weight:500}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .primary{flex:1;min-width:140px}
+.btn{min-height:48px;padding:0 22px;border-radius:999px;border:0;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.soft{background:var(--accent-soft);color:var(--accent-text)}
+.btn.danger{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
+.btn:disabled{opacity:.6;cursor:default}
+.editbar{background:var(--accent-soft);color:var(--accent-text);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700}
+
+/* list */
+.lhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 16px;cursor:pointer;min-height:60px}
+.rows .row:first-child{border-top:0}
+.ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:600 20px/1 var(--f-display)}
+.ic.pos{background:var(--accent-soft);color:var(--accent-text)}
+.ic.neg{background:var(--out-soft);color:var(--out)}
+.rtxt{min-width:0}
+.rmain{font-weight:500;overflow-wrap:anywhere}
+.rsub{font-size:12.5px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11.5px;color:var(--muted)}
+.tag.sample{background:var(--accent-soft);border-color:transparent;color:var(--accent-text);font-weight:700}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amt.pos{color:var(--accent-text)}
+.amt.neg{color:var(--out)}
+.empty{border:1.5px dashed var(--line);border-radius:18px;padding:24px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;color:var(--muted)}
+.empty strong{color:var(--ink);font:600 17px var(--f-display)}
+
+.dline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.delta{margin:0;padding:3px 10px;border-radius:999px;font-weight:700;font-size:14px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
+.delta.good{color:var(--good);background:var(--good-soft)}
+.delta.bad{color:var(--bad);background:var(--bad-soft)}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.box.accent{border-color:var(--accent)}
+.box .bl{font-size:12px;font-weight:700;color:var(--muted)}
+.box .bv{font:600 22px/1.15 var(--f-display);overflow-wrap:anywhere}
+.box i{font-style:normal;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.box .moneybox{height:48px;padding:0 10px;gap:6px}
+.box .moneybox input{font:600 18px var(--f-display)}
+.box .moneybox span{font:500 14px var(--f-body)}
+.pc{margin:0;min-height:12px;font-size:9.5px;line-height:1.3;font-weight:500;color:var(--muted)}
+.bare{display:flex;align-items:baseline;gap:.28em;min-width:0;border-radius:4px}
+.bare:focus-within{box-shadow:0 2px 0 var(--accent)}
+.bare span,.bare input{font:600 22px/1.15 var(--f-display);color:var(--ink)}
+.bare input{border:0;outline:0;background:transparent;padding:0;margin:0;width:100%;min-width:0;border-radius:0}
+.bare input::placeholder{color:var(--muted);opacity:.55}
+.sb{position:absolute;width:20px;opacity:.8}
+.sb.o{background:var(--accent);left:calc(50% - 17px)}
+.sb.q{background:var(--c2);left:calc(50% - 3px)}
+.up,.dn{position:relative}
+.up .sb{bottom:0;border-radius:6px 6px 0 0}
+.dn .sb{top:0;border-radius:0 0 6px 6px}
+.up .pv{position:absolute;bottom:2px;left:0;right:0;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.lg{display:flex;align-items:center;gap:6px}
+.sw{display:block;width:14px;height:14px;border-radius:4px;opacity:.8}
+.sw.o{background:var(--accent)}
+.sw.q{background:var(--c2)}
+.tiny{margin:8px 0 0;font-size:11px;color:var(--muted)}
+.pc.good{color:var(--good)}
+.pc.bad{color:var(--bad)}
+.mchart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.mcol{display:flex;flex-direction:column;align-items:center;min-width:0}
+.up,.dn{height:78px;width:100%;display:flex;flex-direction:column;align-items:center}
+.up{justify-content:flex-end}
+.dn{justify-content:flex-start}
+.base{height:2px;width:100%;background:var(--line)}
+.mbar{width:min(26px,70%);display:block}
+.mbar.good{background:var(--good)}
+.mbar.bad{background:var(--bad)}
+.up .mbar{border-radius:6px 6px 0 0}
+.dn .mbar{border-radius:0 0 6px 6px}
+.pv{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:2px 0;color:var(--muted)}
+.pv.good{color:var(--good)}
+.pv.bad{color:var(--bad)}
+.mcol .lab{font-size:11px;color:var(--muted);margin-top:4px}
+.mcol.now .lab{color:var(--ink);font-weight:700}
+.tight{gap:12px}
+.calc{padding:4px 16px}
+.cl{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.calc .cl:first-child{border-top:0}
+.cl b{font-variant-numeric:tabular-nums}
+.cl.strong{font-size:17px;color:var(--accent-text)}
+.ghead{display:flex;justify-content:space-between;gap:8px;padding:9px 16px;background:var(--accent-soft);font-size:13px;font-weight:700;color:var(--accent-text)}
+.sku{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.sku-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sku-code{font-weight:700;overflow-wrap:anywhere}
+.sku-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field.sm > label{font-size:12px}
+.bare.sm span,.bare.sm input{font:600 17px/1.2 var(--f-display)}
+.dl{color:var(--danger);font-size:13px;min-height:32px}
+.gbulk{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-top:1px solid var(--line)}
+.rows .ghead + .gbulk{border-top:0}
+.gbulk .bl{font-size:12px;font-weight:700;color:var(--muted)}
+.gbulk i{font-style:normal;font-size:12px;color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label.btn:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.tbl table{border-collapse:collapse;width:100%;font-size:13px}
+.tbl th,.tbl td{padding:8px 7px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.tbl th{color:var(--muted);font-size:11.5px;font-weight:700}
+.tbl tr + tr td{border-top:1px solid var(--line)}
+.tbl .pr td{font-weight:700;background:var(--accent-soft)}
+.sku-fields .bare{height:46px;align-items:center;gap:6px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.sku-fields .bare:focus-within{border-color:var(--accent);box-shadow:none;outline:3px solid var(--focus)}
+.sku-fields .bare.sm span:first-child:not(:only-child),.sku-fields .bare.sm span{color:var(--muted);font-weight:500}
+.gbulk{background:var(--accent-soft)}
+.gbulk .bl{font-size:13px;color:var(--accent-text)}
+.gbulk i{color:var(--accent-text)}
+.rcalc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+.rc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.rc .rl{font-size:11.5px;font-weight:700;color:var(--muted)}
+.rc b{font:600 16px/1.2 var(--f-display);overflow-wrap:anywhere}
+.rc i{font-style:normal;font-size:11.5px;color:var(--muted)}
+.rc .good,.rc b.good{color:var(--good)}.rc .bad,.rc b.bad{color:var(--bad)}
+.rcalc .cap{grid-column:1 / -1}
+.gh{width:100%;border:0;cursor:pointer;text-align:left;align-items:center;gap:8px}.gh .gl{flex:1;min-width:0}.gh .gs{font-weight:400;font-size:11.5px;color:var(--muted)}.cv2{display:inline-block;width:1em}.gbulk .sku-fields{margin-top:2px}.gbody[hidden]{display:none}
+.tbl .tg{cursor:pointer}.tbl .tg:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}.tbl .cv{display:inline-block;width:1em;color:var(--accent-text)}.tbl .nvar{font-weight:400;font-size:11.5px;color:var(--muted)}
+.tbl .lp{display:inline-block;margin-left:6px;font-size:10px;font-weight:500;min-width:34px;text-align:right}.tbl .lp.good{color:var(--good)}.tbl .lp.bad{color:var(--bad)}
+.tbl .vr td{color:var(--muted);font-size:12px}
+.tbl .vr td:first-child{padding-left:20px}
+.top{display:flex;flex-direction:column;gap:2px}
+.tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.top h3 + .cap + .tr{margin-top:8px}
+.rk{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;font:600 13px var(--f-display)}
+.rk.first{background:var(--accent);color:var(--accent-ink)}
+.tn{font-weight:500;overflow-wrap:anywhere}
+.tq{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}
+.tq i{font-style:normal;font-size:12px;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:500;font-size:14px;max-width:calc(100% - 32px);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media (max-width:360px){.period{grid-template-columns:minmax(0,1fr)}.date3{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.date3 .field:last-child{grid-column:1 / -1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <header class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v9.2c0 .7.3 1.3.9 1.6l3 1.7c1.4.8 1.7 2.7.6 3.8-.7.7-1.8.9-2.7.5L9.4 16.6C8.5 16.1 8 15.2 8 14.2Z" fill="var(--accent)"/><rect x="8" y="3" width="8" height="2.6" fill="var(--surface)" opacity=".85"/><rect x="8" y="7" width="8" height="1.2" fill="var(--surface)" opacity=".6"/></svg>
+    </div>
+    <div>
+      <h1>Little Homie</h1>
+      <p class="sub">Sales &amp; Profit Tracker</p>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="card period" aria-label="Periode">
+    <div class="field"><label for="pm">Bulan</label><select class="sel" id="pm"></select></div>
+    <div class="field"><label for="py">Tahun</label><select class="sel" id="py"></select></div>
+  </section>
+
+  <main id="main" class="stack"></main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+var MONTHS=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+var TAGS_C=['Shopee','Tokopedia','TikTok Shop','WhatsApp','Langsung'];
+var TAGS_B=['Stok','Kemasan','Ongkir','Iklan','Gaji','Lainnya'];
+var NOW=new Date(),CUR_Y=NOW.getFullYear(),CUR_M=NOW.getMonth()+1;
+
+var ICONS={
+  cair:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>',
+  omzet:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
+  bersih:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.8c0-.9 1.1-1.6 2.5-1.6s2.5.7 2.5 1.6-1.1 1.4-2.5 1.7-2.5.8-2.5 1.8 1.1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/></svg>',
+  biaya:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg>',
+  performa:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15l4-4 3 3 5-6"/></svg>',
+  modal:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>'
+};
+var VIEWS={
+  'dana-cair':{key:'cair',label:'Dana cair'},
+  'omzet':{key:'omzet',label:'Omzet'},
+  'penghasilan-bersih':{key:'bersih',label:'Penghasilan bersih'},
+  'biaya-operasional':{key:'biaya',label:'Biaya operasional'},
+  'performa-toko':{key:'performa',label:'Performa toko'},
+  'modal':{key:'modal',label:'Modal'}
+};
+
+function $(id){return document.getElementById(id);}
+function pad(n){return String(n).padStart(2,'0');}
+function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function todayStr(){return dstr(new Date());}
+function fmtNum(n){return String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function rp(n){return 'Rp '+fmtNum(n);}
+function signed(n){return (n<0?'−':'')+rp(n);}
+function pct(a,b){return b>0?(a/b*100).toFixed(1).replace('.',',').replace(/,0$/,'')+'%':'–';}
+function dshort(s){var p=s.split('-').map(Number);return p[2]+' '+MON[p[1]-1]+' '+p[0];}
+function h(tag,attrs){
+  var el=document.createElement(tag),k,v,i,c;
+  attrs=attrs||{};
+  for(k in attrs){
+    v=attrs[k];
+    if(v===false||v==null)continue;
+    if(k==='class')el.className=v;
+    else if(k.slice(0,2)==='on')el.addEventListener(k.slice(2),v);
+    else el.setAttribute(k,v===true?'':v);
+  }
+  for(i=2;i<arguments.length;i++){
+    c=arguments[i];
+    if(c==null||c===false)continue;
+    el.append(c.nodeType?c:document.createTextNode(String(c)));
+  }
+  return el;
+}
+function icon(cls,key){var s=h('span',{class:cls});s.innerHTML=ICONS[key];return s;}
+
+var S={entries:[],skuById:{},costMap:{},costIdx:{},varIdx:{},codeById:{},loaded:false,stale:false,err:false,year:CUR_Y,month:CUR_M};
+var backend=null,fresh=false,toastTimer=null,current=null,busy=false;
+
+/* ---------- storage ---------- */
+function dbBackend(db,uid){
+  var col=db.collection('data/users/'+uid);
+  return {
+    mode:'db',
+    subscribe:function(f,onErr){
+      return col.onSnapshot(function(s){
+        f(s.docs.map(function(d){return Object.assign({id:d.id},d.data());}),s.metadata);
+      },function(e){onErr&&onErr(e);});
+    },
+    add:function(r){return col.add(r);},
+    update:function(id,r){return col.doc(id).set(r);},
+    remove:function(id){return col.doc(id).delete();}
+  };
+}
+function localBackend(){
+  var KEY='little-homie-entries-v2',list=[],cb=null;
+  try{list=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(list))list=[];}catch(e){list=[];}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(list));}catch(e){}}
+  function emit(){if(cb)cb(list.slice(),{fromCache:false});}
+  return {
+    mode:'local',
+    subscribe:function(f){cb=f;emit();return function(){cb=null;};},
+    add:function(r){
+      var id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      list.push(Object.assign({id:id},r));
+      persist();emit();return Promise.resolve({id:id});
+    },
+    update:function(id,r){list=list.map(function(x){return x.id===id?Object.assign({id:id},r):x;});persist();emit();return Promise.resolve();},
+    remove:function(id){list=list.filter(function(x){return x.id!==id;});persist();emit();return Promise.resolve();}
+  };
+}
+/* Older records used type "in"/"out"; map them to the new kinds. */
+function norm(e){
+  if(!e)return null;
+  var kind=e.kind||(e.type==='out'?'biaya':e.type==='in'?'cair':'');
+  if(['cair','biaya','omzet','biayabulan','terjual','sku','laporan','tarif'].indexOf(kind)<0)return null;
+  if(kind!=='sku'&&kind!=='tarif'&&!(typeof e.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)))return null;
+  var amount=Number(e.amount);
+  if(!isFinite(amount)){if(kind==='cair'||kind==='biaya'||kind==='omzet')return null;amount=0;}
+  return {id:e.id,kind:kind,amount:amount,orders:Number(e.orders)||0,gross:Number(e.gross)||0,date:typeof e.date==='string'?e.date:'',
+    tag:String(e.tag||''),note:String(e.note||''),sample:!!e.sample,createdAt:Number(e.createdAt)||0,
+    iklan:Number(e.iklan)||0,ams:Number(e.ams)||0,lain:Number(e.lain)||0,
+    code:String(e.code||''),parent:String(e.parent||''),color:String(e.color||''),size:String(e.size||''),cost:Number(e.cost)||0,price:Number(e.price)||0,adm:Number(e.adm)||0,other:Number(e.other)||0,misc:Number(e.misc)||0,
+    items:(e.items&&typeof e.items==='object')?e.items:{},
+    fname:String(e.fname||''),
+    rows:Array.isArray(e.rows)?e.rows.map(function(x){return {sku:String(x&&x.sku||''),qty:Number(x&&x.qty)||0,sales:Number(x&&x.sales)||0,
+      vars:Array.isArray(x&&x.vars)?x.vars.map(function(v){return {sku:String(v&&v.sku||''),qty:Number(v&&v.qty)||0,sales:Number(v&&v.sales)||0};}):[]};}):[]};
+}
+
+/* ---------- derived ---------- */
+function yOf(e){return e.date?Number(e.date.slice(0,4)):NaN;}
+function mOf(e){return e.date?Number(e.date.slice(5,7)):NaN;}
+function sumsOf(list){
+  var r={cair:0,omzet:0,orders:0,oOrders:0,biaya:0,modal:0,fee:0,net:0,nCair:0,nOmzet:0,nLap:0,n:list.length};
+  var man={},manO={},rep={},terj={},ks={};
+  list.forEach(function(e){
+    var k=e.date.slice(0,7);
+    if(e.kind==='cair'){r.cair+=e.amount;r.orders+=e.orders;r.nCair++;}
+    else if(e.kind==='omzet'){man[k]=(man[k]||0)+e.amount;ks[k]=1;manO[k]=(manO[k]||0)+e.orders;r.nOmzet++;}
+    else if(e.kind==='biayabulan'){r.biaya+=e.amount;}
+    else if(e.kind==='terjual'){terj[k]=e;ks[k]=1;}
+    else if(e.kind==='laporan'){rep[k]=e;ks[k]=1;r.nLap++;}
+  });
+  Object.keys(ks).forEach(function(k){
+    var sales=0,modal=0,fee=0;
+    if(rep[k]){
+      rep[k].rows.forEach(function(x){sales+=x.sales||0;var rc0=rowCosts(x,k);modal+=rc0.modal;fee+=rc0.fee;});
+      r.omzet+=man[k]>0?man[k]:sales;
+    }else{
+      if(terj[k])Object.keys(terj[k].items).forEach(function(id){var q0=Number(terj[k].items[id])||0,c0=S.skuById[id];modal+=q0*(S.costMap[id]||0);if(c0)fee+=feeOf(c0,q0,0,k);});
+      r.omzet+=man[k]||0;
+    }
+    r.modal+=modal;r.fee+=fee;
+    r.oOrders+=manO[k]>0?manO[k]:(rep[k]?rep[k].orders:0);
+  });
+  r.net=r.omzet-r.modal-r.fee-r.biaya;
+  return r;
+}
+function periodList(){
+  return S.entries.filter(function(e){return yOf(e)===S.year&&(S.month===0||mOf(e)===S.month);});
+}
+function monthlySums(){
+  var arr=[],i;
+  for(i=1;i<=12;i++)arr.push(sumsOf(S.entries.filter(function(e){return yOf(e)===S.year&&mOf(e)===i;})));
+  return arr;
+}
+function periodName(){return S.month?MONTHS[S.month-1]+' '+S.year:'Tahun '+S.year;}
+
+/* ---------- toast ---------- */
+function toast(msg){
+  var t=$('toast');t.textContent=msg;t.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('on');},2200);
+}
+
+/* ---------- period bar ---------- */
+function buildPeriod(){
+  var pm=$('pm'),py=$('py');
+  pm.append(h('option',{value:'0'},'Setahun penuh'));
+  MONTHS.forEach(function(m,i){pm.append(h('option',{value:String(i+1)},m));});
+  pm.addEventListener('change',function(){S.month=Number(pm.value);refresh();});
+  py.addEventListener('change',function(){S.year=Number(py.value);refresh();});
+  syncPeriod(true);
+}
+function yearRange(){
+  var min=CUR_Y-3;
+  S.entries.forEach(function(e){if(yOf(e)<min)min=yOf(e);});
+  var out=[],y;
+  for(y=CUR_Y;y>=min;y--)out.push(y);
+  return out;
+}
+function syncPeriod(force){
+  var py=$('py'),ys=yearRange(),sig=ys.join(',');
+  if(force||py.getAttribute('data-sig')!==sig){
+    py.replaceChildren();
+    ys.forEach(function(y){py.append(h('option',{value:String(y)},String(y)));});
+    py.setAttribute('data-sig',sig);
+  }
+  py.value=String(S.year);
+  $('pm').value=String(S.month);
+}
+
+/* ---------- banner ---------- */
+function renderBanner(){
+  var b=$('banner'),lines=[];
+  b.replaceChildren();
+  if(S.err)lines.push(h('div',{},'Belum bisa terhubung ke penyimpanan. Perubahan mungkin tidak tersimpan.'));
+  else if(S.stale)lines.push(h('div',{},'Menunggu data terbaru. Angka di bawah mungkin belum yang terakhir.'));
+  else if(backend&&backend.mode==='local')lines.push(h('div',{},'Data tersimpan di perangkat ini saja.'));
+  if(S.entries.some(function(e){return e.sample;})){
+    lines.push(h('div',{},'Ada data contoh. ',h('button',{class:'linkbtn',type:'button',onclick:removeSamples},'Hapus data contoh')));
+  }
+  b.hidden=!lines.length;
+  lines.forEach(function(l){b.append(l);});
+}
+
+/* ---------- shared bits ---------- */
+function backLink(){
+  var a=h('a',{class:'back',href:'#beranda'});
+  a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  a.append('Beranda');
+  return a;
+}
+function pageTitle(key,label,sub){
+  var t=h('h2',{tabindex:'-1',id:'ptitle'},label);
+  return h('div',{class:'ptitle'},icon('ico2',key),h('div',{},t,h('p',{class:'cap'},sub)));
+}
+function heroEl(label,bigNode){
+  return h('section',{class:'hero'},h('p',{class:'hlabel'},label),bigNode);
+}
+function bigMoney(n){
+  var b=h('p',{class:'big'});
+  if(n<0)b.append('−');
+  b.append(h('span',{class:'cur'},'Rp'),fmtNum(n));
+  return b;
+}
+function bigNum(txt){return h('p',{class:'big'},txt);}
+
+/* 12-bar chart for the selected year; tapping a bar selects that month */
+function chartCard(title){
+  var box=h('div',{class:'chart'}),note=h('p',{class:'chartnote'});
+  var el=h('section',{class:'card'},h('div',{class:'chead'},h('h3',{},title),h('span',{class:'cap'},'Ketuk batang untuk pilih bulan')),box,note);
+  return {el:el,set:function(vals,has,fmt,unitLabel){
+    var maxPos=Math.max.apply(null,[1].concat(vals.filter(function(v){return v>0;})));
+    box.replaceChildren();
+    vals.forEach(function(v,i){
+      var m=i+1,cls='bar',style='';
+      if(!has[i]||v===0)cls+=' zero';else if(v<0)cls+=' neg';
+      else style='height:'+Math.max(4,v/maxPos*100).toFixed(1)+'%';
+      var lab=MONTHS[i]+' '+S.year+': '+(has[i]?fmt(v):'belum ada catatan');
+      box.append(h('button',{class:'col',type:'button','data-m':String(m),'aria-label':lab,'aria-current':S.month===m?'true':false,
+        onclick:function(){S.month=m;refresh();var b=box.querySelector('[data-m="'+m+'"]');if(b)b.focus();}},
+        h('span',{class:'plot'},h('span',{class:cls,style:style||false})),
+        h('span',{class:'lab'},MON[i])));
+    });
+    note.replaceChildren();
+    if(S.month&&has[S.month-1])note.append(MONTHS[S.month-1]+': ',h('b',{},fmt(vals[S.month-1])),unitLabel?' '+unitLabel:'');
+    else if(S.month)note.append(MONTHS[S.month-1]+': belum ada catatan');
+    else{var tot=vals.reduce(function(a,b){return a+b;},0);note.append('Total setahun: ',h('b',{},fmt(tot)),unitLabel?' '+unitLabel:'');}
+  }};
+}
+
+/* ---------- views ---------- */
+function viewHome(){
+  var defs=[
+    {id:'dana-cair',key:'cair',label:'Dana cair',primary:true,v:function(s){return rp(s.cair);},s:function(s){return fmtNum(s.orders)+' pesanan';}},
+    {id:'omzet',key:'omzet',label:'Omzet',v:function(s){return rp(s.omzet);},s:function(s){return fmtNum(s.oOrders)+' pesanan';}},
+    {id:'penghasilan-bersih',key:'bersih',label:'Penghasilan bersih',v:function(s){return signed(s.net);},s:function(){return 'Omzet − modal − biaya';}},
+    {id:'biaya-operasional',key:'biaya',label:'Biaya operasional',v:function(s){return rp(s.biaya);},s:function(){return 'Iklan, AMS, lainnya';}},
+    {id:'performa-toko',key:'performa',label:'Performa toko',v:function(s){return s.oOrders?rp(s.omzet/s.oOrders):'–';},s:function(){return 'omzet per pesanan';}},
+    {id:'modal',key:'modal',label:'Modal',v:function(s){return rp(s.modal);},s:function(){return skuAll().length+' SKU';}}
+  ];
+  var grid=h('nav',{class:'tiles','aria-label':'Menu'}),refs=[];
+  var sampleBtn=h('button',{class:'btn soft',type:'button',hidden:true,onclick:addSamples},'Coba dengan data contoh');
+  defs.forEach(function(d){
+    var tv=h('span',{class:'tv'}),ts=h('span',{class:'ts'});
+    grid.append(h('a',{class:'tile'+(d.primary?' primary':''),href:'#'+d.id},
+      icon('ico',d.key),h('span',{class:'tl'},d.label),tv,ts));
+    refs.push({d:d,tv:tv,ts:ts});
+  });
+  return {el:h('div',{class:'stack'},h('p',{class:'cap'},'Ringkasan ',h('b',{id:'hp'})),grid,sampleBtn),
+    update:function(){
+      var s=sumsOf(periodList());
+      var hp=document.getElementById('hp');if(hp)hp.textContent=periodName();
+      refs.forEach(function(r){r.tv.textContent=S.loaded?r.d.v(s):'–';r.ts.textContent=r.d.s(s);});
+      sampleBtn.hidden=!(S.loaded&&!S.entries.length);
+    }};
+}
+function viewCair(){
+  var timer=null,saving=false,again=false,editT=null,idFor={};
+  var sub=h('p',{class:'cap'}),err=h('p',{class:'ferr',role:'alert',hidden:true});
+  var amount=h('input',{id:'dc-amount',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var orders=h('input',{id:'dc-orders',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  function showErr(m){err.textContent=m;err.hidden=!m;}
+  function monthList(t){
+    var pre=t.y+'-'+pad(t.m)+'-';
+    return S.entries.filter(function(e){return e.kind==='cair'&&e.date.slice(0,8)===pre;}).sort(function(a,b){return a.createdAt-b.createdAt;});
+  }
+  async function commit(){
+    clearTimeout(timer);
+    if(saving){again=true;return;}
+    var t=editT||targetYM();editT=null;
+    var date=t.y+'-'+pad(t.m)+'-01',amt=num(amount),ord=num(orders),list=monthList(t);
+    var sa=0,so=0;list.forEach(function(e){sa+=e.amount;so+=e.orders;});
+    if(!list.length&&!idFor[date]&&!amt&&!ord)return;
+    if(list.length===1&&sa===amt&&so===ord)return;
+    saving=true;showErr('');
+    try{
+      if(!amt&&!ord){
+        for(var i=0;i<list.length;i++)await backend.remove(list[i].id);
+        if(!list.length&&idFor[date]){await backend.remove(idFor[date]);}
+        delete idFor[date];
+      }else{
+        var first=list[0],id=first?first.id:idFor[date];
+        var rec={kind:'cair',amount:amt,orders:ord,gross:0,date:first?first.date:date,tag:'',note:'',sample:first?first.sample:false,createdAt:first&&first.createdAt?first.createdAt:Date.now()};
+        if(id)await backend.update(id,rec);
+        else{var r=await backend.add(rec);if(r&&r.id)idFor[date]=r.id;}
+        for(var j=1;j<list.length;j++)await backend.remove(list[j].id);
+      }
+      toast('Tersimpan');
+    }catch(x){showErr('Belum bisa menyimpan. Coba lagi sebentar lagi.');}
+    saving=false;
+    if(again){again=false;editT=targetYM();commit();}
+  }
+  function wire(el,max,dots){
+    bindNum(el,max,dots,function(){
+      if(!editT)editT=targetYM();
+      clearTimeout(timer);timer=setTimeout(commit,700);
+    },function(){if(editT)commit();});
+  }
+  wire(amount,12,true);wire(orders,6,false);
+  var el=h('div',{class:'stack'},backLink(),pageTitle('cair','Dana cair','Tersimpan otomatis'),
+    sub,
+    h('div',{class:'duo'},
+      h('div',{class:'box'},h('label',{class:'bl',for:'dc-amount'},'Jumlah dana cair'),h('div',{class:'bare'},h('span',{},'Rp'),amount)),
+      h('div',{class:'box'},h('label',{class:'bl',for:'dc-orders'},'Jumlah pesanan'),h('div',{class:'bare'},orders))),
+    err,
+    h('p',{class:'cap'},'Untuk mengubah, hapus isi kolomnya lalu ketik angka yang baru. Perubahan langsung tersimpan.'));
+  return {el:el,update:function(){
+    var t=targetYM(),list=monthList(t),sa=0,so=0;
+    list.forEach(function(e){sa+=e.amount;so+=e.orders;});
+    sub.textContent='Bulan '+MONTHS[t.m-1]+' '+t.y+(S.month===0?' (pilih bulan di atas untuk mengganti)':'');
+    if(document.activeElement!==amount)amount.value=sa?fmtNum(sa):'';
+    if(document.activeElement!==orders)orders.value=so?String(so):'';
+  }};
+}
+function targetYM(){return {y:S.year,m:S.month||CUR_M};}
+function fld(label,id,node){return h('div',{class:'field'},h('label',{for:id},label),node);}
+function num(el){return parseInt(el.value.replace(/\D/g,''),10)||0;}
+function bindNum(el,max,dots,onInput,onBlur){
+  el.addEventListener('input',function(){
+    var d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,max);
+    el.value=dots?d.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):d;
+    if(onInput)onInput();
+  });
+  el.addEventListener('blur',function(){if(onBlur)onBlur();});
+  el.addEventListener('keydown',function(e){if(e.key==='Enter')el.blur();});
+}
+function bindDec(el,onInput,onBlur){
+  el.addEventListener('input',function(){
+    var v=el.value.replace(/[^\d.,]/g,'').replace(/\./g,','),parts=v.split(',');
+    v=parts[0].slice(0,3)+(parts.length>1?','+parts.slice(1).join('').slice(0,2):'');
+    el.value=v;
+    if(onInput)onInput();
+  });
+  el.addEventListener('blur',function(){if(onBlur)onBlur();});
+  el.addEventListener('keydown',function(e){if(e.key==='Enter')el.blur();});
+}
+function parseDec(el){var n=parseFloat(String(el.value).replace(',','.'));return isFinite(n)?Math.min(100,Math.max(0,n)):0;}
+function fmtDec(n){return n?String(Math.round(n*100)/100).replace('.',','):'';}
+function skuAll(){return S.entries.filter(function(e){return e.kind==='sku';}).sort(function(a,b){return a.code<b.code?-1:a.code>b.code?1:0;});}
+function slug(v){return String(v||'').trim().toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9\-]/g,'').replace(/^-+|-+$/g,'');}
+function splitList(v){var out=[];String(v||'').split(/[,;\n]+/).forEach(function(x){var s=slug(x);if(s&&out.indexOf(s)<0)out.push(s);});return out;}
+function skuRec(x){return {kind:'sku',code:x.code,parent:x.parent,color:x.color||'',size:x.size||'',cost:x.cost||0,price:x.price||0,adm:x.adm||0,other:x.other||0,misc:x.misc||0,amount:0,orders:0,gross:0,date:'',tag:'',note:'',sample:!!x.sample,createdAt:x.createdAt||Date.now()};}
+function hasData(x){return x.nOmzet>0||x.omzet>0||x.biaya>0||x.modal>0;}
+function cl(a,b,strong){return h('div',{class:'cl'+(strong?' strong':'')},h('span',{},a),h('b',{},b));}
+
+function viewBiaya(){
+  var timer=null,saving=false,again=false,editT=null,idFor={};
+  var F=[['iklan','Biaya iklan'],['ams','Biaya AMS'],['lain','Biaya lainnya']],inputs={},boxes=[];
+  var sub=h('p',{class:'cap'}),totalWrap=h('div'),err=h('p',{class:'ferr',role:'alert',hidden:true});
+  function showErr(m){err.textContent=m;err.hidden=!m;}
+  function liveTotal(){var s=0;F.forEach(function(f){s+=num(inputs[f[0]]);});totalWrap.replaceChildren(bigMoney(s));}
+  async function commit(){
+    clearTimeout(timer);
+    if(saving){again=true;return;}
+    var t=editT||targetYM();editT=null;
+    var date=t.y+'-'+pad(t.m)+'-01',v={},tot=0;
+    F.forEach(function(f){v[f[0]]=num(inputs[f[0]]);tot+=v[f[0]];});
+    var ex=S.entries.filter(function(e){return e.kind==='biayabulan'&&e.date===date;})[0];
+    var id=ex?ex.id:idFor[date];
+    if(!id&&!tot)return;
+    if(ex&&ex.iklan===v.iklan&&ex.ams===v.ams&&ex.lain===v.lain)return;
+    var rec={kind:'biayabulan',iklan:v.iklan,ams:v.ams,lain:v.lain,amount:tot,orders:0,gross:0,date:date,tag:'',note:'',createdAt:ex&&ex.createdAt?ex.createdAt:Date.now()};
+    saving=true;showErr('');
+    try{
+      if(id)await backend.update(id,rec);
+      else{var r=await backend.add(rec);if(r&&r.id)idFor[date]=r.id;}
+      toast('Tersimpan');
+    }catch(x){showErr('Belum bisa menyimpan. Coba lagi sebentar lagi.');}
+    saving=false;
+    if(again){again=false;editT=targetYM();commit();}
+  }
+  F.forEach(function(f){
+    var inp=h('input',{id:'bo-'+f[0],inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+    inputs[f[0]]=inp;
+    bindNum(inp,12,true,function(){
+      liveTotal();
+      if(!editT)editT=targetYM();
+      clearTimeout(timer);timer=setTimeout(commit,700);
+    },function(){if(editT)commit();});
+    boxes.push(h('div',{class:'box'},h('label',{class:'bl',for:'bo-'+f[0]},f[1]),h('div',{class:'bare'},h('span',{},'Rp'),inp)));
+  });
+  var el=h('div',{class:'stack'},backLink(),
+    h('div',{class:'ptitle'},icon('ico2','biaya'),h('div',{},h('h2',{tabindex:'-1',id:'ptitle'},'Biaya operasional'),sub)),
+    h.apply(null,['div',{class:'stack tight'}].concat(boxes)),
+    h('section',{class:'hero'},h('p',{class:'hlabel'},'Total biaya operasional'),totalWrap),
+    err);
+  return {el:el,update:function(){
+    var t=targetYM(),date=t.y+'-'+pad(t.m)+'-01';
+    var ex=S.entries.filter(function(e){return e.kind==='biayabulan'&&e.date===date;})[0];
+    sub.textContent=MONTHS[t.m-1]+' '+t.y;
+    F.forEach(function(f){
+      var i=inputs[f[0]];
+      if(document.activeElement!==i)i.value=ex&&ex[f[0]]?fmtNum(ex[f[0]]):'';
+    });
+    liveTotal();
+  }};
+}
+
+function keyOf(s){return String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9]/g,'');}
+function parseNumber(v){
+  if(typeof v==='number')return isFinite(v)?v:0;
+  var s=String(v==null?'':v).replace(/rp|idr|\s/gi,'').replace(/[^\d.,\-]/g,'');
+  if(!s)return 0;
+  var neg=s.charAt(0)==='-';
+  s=s.replace(/-/g,'');
+  var lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
+  if(lc>=0&&ld>=0){s=lc>ld?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');}
+  else if(lc>=0){s=/^\d{1,3}(,\d{3})+$/.test(s)?s.replace(/,/g,''):s.replace(',','.');}
+  else if(ld>=0){s=/^\d{1,3}(\.\d{3})+$/.test(s)?s.replace(/\./g,''):s;}
+  var n=parseFloat(s);
+  return isFinite(n)?(neg?-n:n):0;
+}
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  var first=text.split(/\r?\n/,1)[0]||'';
+  var delim=[',',';','\t'].map(function(d){return [d,first.split(d).length];}).sort(function(a,b){return b[1]-a[1];})[0][0];
+  var rows=[],row=[],cur='',q=false,i,c;
+  for(i=0;i<text.length;i++){
+    c=text.charAt(i);
+    if(q){
+      if(c==='"'){if(text.charAt(i+1)==='"'){cur+='"';i++;}else q=false;}
+      else cur+=c;
+    }else if(c==='"')q=true;
+    else if(c===delim){row.push(cur);cur='';}
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&text.charAt(i+1)==='\n')i++;
+      row.push(cur);cur='';rows.push(row);row=[];
+    }else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+function readSheet(f){
+  return new Promise(function(res,rej){
+    var name=f.name.toLowerCase(),fr=new FileReader();
+    fr.onerror=function(){rej(new Error('read'));};
+    if(/\.xlsx?$/.test(name)){
+      if(typeof XLSX==='undefined'){rej(new Error('nolib'));return;}
+      fr.onload=function(){
+        try{
+          var wb=XLSX.read(fr.result,{type:'array'});
+          res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}));
+        }catch(e){rej(e);}
+      };
+      fr.readAsArrayBuffer(f);
+    }else{
+      fr.onload=function(){try{res(parseCSV(String(fr.result)));}catch(e){rej(e);}};
+      fr.readAsText(f);
+    }
+  });
+}
+/* Finds the SKU, quantity and (optional) Rupiah columns, then sums per SKU. */
+function parseReport(grid){
+  var skuRe=/sku|nama\s*variasi|kode\s*(produk|barang|item|variasi)|nomor\s*referensi/i;
+  var salesRe=/\b(rp|idr)\b|rupiah|omzet|omset|revenue|pendapatan|gmv|nilai|total\s*harga|subtotal/i;
+  var qtyRe=/jumlah|terjual|qty|quantity|kuantitas|pcs|unit|penjualan|sold/i;
+  var metricRe=/dilihat|diklik|pengunjung|konversi|persentase\s*klik/i;
+  var skipRe=/^(total|jumlah|grand\s*total|subtotal)\b/i;
+  var hdr=-1,i,j;
+  for(i=0;i<Math.min(grid.length,40)&&hdr<0;i++){
+    for(j=0;j<grid[i].length;j++){if(typeof grid[i][j]==='string'&&skuRe.test(grid[i][j])){hdr=i;break;}}
+  }
+  var labelCol=0,qtyCol=1,salesCol=-1,varName=-1,start=0,metricCols=[];
+  if(hdr>=0){
+    var H=grid[hdr].map(function(x){return String(x==null?'':x);});
+    var find=function(re,ex){for(var k=0;k<H.length;k++){if(re.test(H[k])&&(!ex||!ex.test(H[k])))return k;}return -1;};
+    var induk=find(/sku\s*induk/i),prod=find(/^(nama\s*)?produk\s*$/i),anySku=find(skuRe);
+    varName=find(/nama\s*variasi/i);
+    if(varName<0)varName=find(/(kode|sku)\s*variasi/i);
+    if(varName<0)varName=find(/variasi/i,/status|\bid\b|dilihat|diklik/i);
+    if(varName<0&&induk>=0){
+      var vs=-1;
+      for(var q=0;q<H.length;q++){if(q!==induk&&skuRe.test(H[q])&&!/induk/i.test(H[q])){vs=q;break;}}
+      if(vs>=0)varName=vs;
+    }
+    if(induk>=0){
+      var best=-1,bestN=0;
+      for(var cc=0;cc<H.length;cc++){
+        if(cc===induk||metricRe.test(H[cc])||!/variasi|sku/i.test(H[cc])||/status|induk/i.test(H[cc]))continue;
+        var nn=0;
+        for(var rr=hdr+1;rr<Math.min(grid.length,hdr+400);rr++){
+          var pk=keyOf(grid[rr][induk]),vk=keyOf(grid[rr][cc]);
+          if(pk&&vk.length>pk.length&&vk.indexOf(pk)===0)nn++;
+        }
+        if(nn>bestN){bestN=nn;best=cc;}
+      }
+      if(best>=0)varName=best;
+    }
+    labelCol=induk>=0?induk:(prod>=0?prod:anySku);
+    if(labelCol===varName&&anySku>=0&&anySku!==varName)labelCol=anySku;
+    H.forEach(function(t,k){if(metricRe.test(t))metricCols.push(k);});
+    qtyCol=-1;
+    var qProduk=-1,qSiap=-1,sSiap=-1;
+    for(j=0;j<H.length;j++){
+      if(j===labelCol||j===varName||metricCols.indexOf(j)>=0)continue;
+      var t=H[j],isS=salesRe.test(t),siap=/siap\s*dikirim/i.test(t);
+      if(siap){
+        if(isS){if(sSiap<0)sSiap=j;}
+        else{if(/produk/i.test(t)&&qProduk<0)qProduk=j;if(qSiap<0)qSiap=j;}
+      }
+      if(isS){if(salesCol<0)salesCol=j;}
+      else if(qtyRe.test(t)&&qtyCol<0)qtyCol=j;
+    }
+    if(qProduk>=0)qtyCol=qProduk;else if(qSiap>=0)qtyCol=qSiap;
+    if(sSiap>=0)salesCol=sSiap;
+    if(qtyCol<0)return {error:'Kolom "Produk (Pesanan Siap Dikirim)" atau jumlah terjual tidak ditemukan di file ini.'};
+    start=hdr+1;
+  }else{
+    var w=0;
+    grid.forEach(function(r){if(r.length>w)w=r.length;});
+    if(w<2)return {error:'Kolom SKU tidak ditemukan. Pastikan ada kolom bernama SKU.'};
+    salesCol=w>2?2:-1;
+    start=(grid[0]&&String(grid[0][1]).trim()!==''&&!/\d/.test(String(grid[0][1])))?1:0;
+  }
+  var cell=function(row,c){return c>=0&&row[c]!=null?String(row[c]).trim():'';};
+  var info='';
+  if(hdr>=0){var HH=grid[hdr];info='Kolom dipakai: SKU induk = '+(labelCol>=0?String(HH[labelCol]).replace(/\s+/g,' '):'-')+', variasi = '+(varName>=0?String(HH[varName]).replace(/\s+/g,' ')+' (kolom '+(varName+1)+')':'-')+', terjual = '+String(HH[qtyCol]).replace(/\s+/g,' ')+'.';}
+  var parents=[],noName=false,orders=0;
+  var ordCol=-1;
+  if(hdr>=0)grid[hdr].forEach(function(x,k){if(ordCol<0&&/^\s*pesanan\s*siap\s*dikirim\s*$/i.test(String(x)))ordCol=k;});
+  if(!metricCols.length&&varName<0){
+    /* plain list: one row per SKU */
+    var acc={},order=[];
+    for(i=start;i<grid.length;i++){
+      var r0=grid[i],sku=cell(r0,labelCol),q0=Math.round(parseNumber(r0[qtyCol]));
+      if(!sku||skipRe.test(sku)||!(q0>0))continue;
+      var kk=keyOf(sku);
+      if(!kk)continue;
+      if(!acc[kk]){acc[kk]={sku:sku,qty:0,sales:0,vars:[]};order.push(kk);}
+      acc[kk].qty+=q0;
+      acc[kk].sales+=salesCol>=0?Math.max(0,Math.round(parseNumber(r0[salesCol]))):0;
+    }
+    parents=order.map(function(k){return acc[k];});
+  }else{
+    /* SKU induk rows carry the total; the variation rows under them are only the breakdown */
+    var cur=null,byKey={};
+    function getP(label){
+      var kk=keyOf(label),g=byKey[kk];
+      if(!g){g={sku:label,qty:0,sales:0,vars:[],implicit:true};byKey[kk]=g;parents.push(g);}
+      return g;
+    }
+    for(i=start;i<grid.length;i++){
+      var row=grid[i],label=cell(row,labelCol);
+      var qty=Math.round(parseNumber(row[qtyCol])),sales=salesCol>=0?Math.max(0,Math.round(parseNumber(row[salesCol]))):0;
+      var isParent;
+      if(varName>=0){var vn=cell(row,varName);isParent=(vn===''||vn==='-');}
+      else isParent=metricCols.some(function(k){var v=cell(row,k);return v!==''&&v!=='-';});
+      if(isParent){
+        if(ordCol>=0&&label&&!skipRe.test(label))orders+=Math.max(0,Math.round(parseNumber(row[ordCol])))||0;
+        if(!label||skipRe.test(label)){cur=null;continue;}
+        cur=getP(label);
+        if(qty>0){
+          if(cur.implicit){cur.qty=0;cur.sales=0;cur.implicit=false;}
+          cur.qty+=qty;cur.sales+=sales;
+        }
+      }else{
+        if(!(qty>0))continue;
+        var tgt=label&&!skipRe.test(label)?getP(label):cur;
+        if(!tgt)continue;
+        cur=tgt;
+        var name=cell(row,varName);
+        if(!name||name==='-'){noName=true;name=tgt.sku+' #'+(tgt.vars.length+1);}
+        var ex=null;
+        tgt.vars.forEach(function(v){if(keyOf(v.sku)===keyOf(name))ex=v;});
+        if(ex){ex.qty+=qty;ex.sales+=sales;}
+        else tgt.vars.push({sku:name,qty:qty,sales:sales});
+        if(tgt.implicit){tgt.qty+=qty;tgt.sales+=sales;}
+      }
+    }
+  }
+  parents.forEach(function(p){delete p.implicit;});
+  parents=parents.filter(function(p){return p.qty>0;});
+  parents.sort(function(a,b){return b.qty-a.qty;});
+  if(!parents.length)return {error:'Tidak ada baris SKU dengan jumlah terjual yang bisa dibaca.'};
+  return {rows:parents.slice(0,3000),noName:noName,info:info,orders:orders};
+}
+function lookupSku(name,parent){
+  var k=keyOf(name),pk=parent?keyOf(parent):'';
+  if(S.costIdx[k])return S.costIdx[k];
+  if(pk&&S.costIdx[pk+k])return S.costIdx[pk+k];
+  var v=S.varIdx[k];
+  if(v){
+    if(pk){
+      var f=v.filter(function(x){return keyOf(x.parent)===pk;});
+      return f.length===1?f[0]:null;
+    }
+    if(v.length===1)return v[0];
+  }
+  return null;
+}
+/* Admin Shopee dan biaya proses berlaku untuk semua SKU. Perubahan berlaku mulai bulan yang dipilih, bulan sebelumnya tetap. */
+function tarifAt(ym){
+  var t={adm:17,other:1250},best='';
+  S.entries.forEach(function(e){if(e.kind==='tarif'&&e.tag<=ym&&e.tag>=best){best=e.tag;t={adm:e.adm,other:e.other};}});
+  return t;
+}
+function feeOf(c,qty,sales,ym){
+  var t=tarifAt(ym);
+  var se=sales>0?sales:qty*(c.price||0);
+  return se*t.adm/100+qty*(t.other+(c.misc||0));
+}
+function rowCosts(x,ym){
+  var m=0,f=0,c;
+  if(x.vars&&x.vars.length){
+    x.vars.forEach(function(v){c=lookupSku(v.sku,x.sku);if(c){m+=(v.qty||0)*c.cost;f+=feeOf(c,v.qty||0,v.sales||0,ym);}});
+  }else{
+    c=lookupSku(x.sku);
+    if(c){m=(x.qty||0)*c.cost;f=feeOf(c,x.qty||0,x.sales||0,ym);}
+  }
+  return {modal:m,fee:f};
+}
+function reportCalc(doc){
+  var groups=[],tq=0,ts=0,tm=0,tf=0,miss=0,hasSales=false;
+  doc.rows.forEach(function(x){
+    var g={label:x.sku,qty:x.qty,sales:x.sales,sEff:0,modal:0,fee:0,vars:[],matched:true};
+    if(x.vars&&x.vars.length){
+      var vs=0;
+      x.vars.forEach(function(v){
+        var c=lookupSku(v.sku,x.sku),m=c?v.qty*c.cost:0,fe=c?feeOf(c,v.qty,v.sales,doc.date.slice(0,7)):0;
+        var se=v.sales>0?v.sales:(c?v.qty*(c.price||0):0);
+        if(!c)miss++;
+        g.modal+=m;g.fee+=fe;vs+=se;
+        g.vars.push({label:c?c.code:v.sku,qty:v.qty,sales:v.sales,sEff:se,modal:m,fee:fe,matched:!!c,laba:se>0&&c?se-m-fe:null});
+      });
+      g.vars.sort(function(a,b){return b.qty-a.qty;});
+      g.sEff=x.sales>0?x.sales:vs;
+    }else{
+      var c2=lookupSku(x.sku);
+      if(c2){g.modal=x.qty*c2.cost;g.fee=feeOf(c2,x.qty,x.sales,doc.date.slice(0,7));g.label=c2.code;}else{g.matched=false;miss++;}
+      g.sEff=x.sales>0?x.sales:(c2?x.qty*(c2.price||0):0);
+    }
+    if(g.sEff>0)hasSales=true;
+    g.laba=g.sEff>0?g.sEff-g.modal-g.fee:null;
+    tq+=x.qty;ts+=x.sales;tm+=g.modal;tf+=g.fee;
+    groups.push(g);
+  });
+  groups.sort(function(a,b){return b.qty-a.qty;});
+  return {groups:groups,qty:tq,sales:ts,modal:tm,fee:tf,miss:miss,hasSales:hasSales};
+}
+function skuAgg(list){
+  var rep={},terj={},acc={},ks={},tq=0,ts=0;
+  list.forEach(function(e){
+    var k=e.date.slice(0,7);
+    if(e.kind==='laporan'){rep[k]=e;ks[k]=1;}
+    else if(e.kind==='terjual'){terj[k]=e;ks[k]=1;}
+  });
+  function add(sku,parent,qty,sales){
+    var m=lookupSku(sku,parent),kk=m?keyOf(m.code):keyOf(parent+' '+sku);
+    var a=acc[kk]||(acc[kk]={label:m?m.code:(parent&&keyOf(parent)!==keyOf(sku)?parent+' · '+sku:sku),qty:0,sales:0});
+    a.qty+=qty;a.sales+=sales;
+  }
+  Object.keys(ks).forEach(function(k){
+    if(rep[k]){
+      rep[k].rows.forEach(function(r){
+        tq+=Number(r.qty)||0;ts+=Number(r.sales)||0;
+        if(r.vars&&r.vars.length)r.vars.forEach(function(v){add(v.sku,r.sku,Number(v.qty)||0,Number(v.sales)||0);});
+        else add(r.sku,'',Number(r.qty)||0,Number(r.sales)||0);
+      });
+    }else{
+      Object.keys(terj[k].items).forEach(function(id){
+        var q=Number(terj[k].items[id])||0;
+        if(q>0&&S.codeById[id]){tq+=q;add(S.codeById[id],'',q,0);}
+      });
+    }
+  });
+  var out=Object.keys(acc).map(function(k){return acc[k];}).sort(function(a,b){return b.qty-a.qty||(a.label<b.label?-1:1);});
+  out.totalQty=tq;out.totalSales=ts;
+  return out;
+}
+function renderTop(card,list){
+  var agg=skuAgg(list);
+  card.replaceChildren(h('h3',{},'10 barang terlaris, '+periodName()));
+  if(!agg.length){card.append(h('p',{class:'cap'},'Belum ada data penjualan per SKU. Impor laporan penjualan di menu Omzet.'));return;}
+  card.append(h('p',{class:'cap'},'Total terjual '+fmtNum(agg.totalQty)+' pcs'+(agg.totalSales>0?' · penjualan '+rp(agg.totalSales):'')));
+  agg.slice(0,10).forEach(function(a,i){
+    card.append(h('div',{class:'tr'},
+      h('span',{class:'rk'+(i===0?' first':'')},String(i+1)),
+      h('span',{class:'tn'},a.label),
+      h('span',{class:'tq'},h('b',{},fmtNum(a.qty)+' pcs'),a.sales>0?h('i',{},rp(a.sales)):null)));
+  });
+}
+function monthSum(y,m){return sumsOf(S.entries.filter(function(e){return yOf(e)===y&&mOf(e)===m;}));}
+function shiftM(y,m,k){var n=y*12+(m-1)+k;return {y:Math.floor(n/12),m:n%12+1};}
+function chg(cur,prev){return prev>0?(cur-prev)/prev*100:null;}
+function fmtPct(c){
+  if(c===null)return '–';
+  return (c>0?'+':c<0?'−':'')+Math.abs(c).toFixed(1).replace('.',',').replace(/,0$/,'')+'%';
+}
+function fmtChg(c){return c===null?'–':(c>0?'▲ ':c<0?'▼ ':'')+fmtPct(c);}
+function chgClass(c){return c===null||c===0?'':c>0?'good':'bad';}
+function viewOmzet(){
+  var timer=null,saving=false,again=false,editT=null,idFor={};
+  var lVal=h('b',{class:'bv'}),oLV=h('b',{class:'bv'});
+  var lLabel=h('span',{class:'bl'}),oLL=h('span',{class:'bl'});
+  var rLabel=h('label',{class:'bl',for:'om-amount'}),oRL=h('label',{class:'bl',for:'om-orders'});
+  var amount=h('input',{id:'om-amount',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var orders=h('input',{id:'om-orders',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var pc1=h('p',{class:'pc'}),pc2=h('p',{class:'pc'});
+  var err=h('p',{class:'ferr',role:'alert',hidden:true});
+  var sub=h('p',{class:'cap'});
+  var chart=h('div',{class:'mchart'}),sumLine=h('p',{class:'tiny'});
+  function target(){return {y:S.year,m:S.month||CUR_M};}
+  function showErr(m){err.textContent=m;err.hidden=!m;}
+  function num(el){return parseInt(el.value.replace(/\D/g,''),10)||0;}
+  function digits(el,max,dots){
+    el.addEventListener('input',function(){
+      var d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,max);
+      el.value=dots?d.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):d;
+      if(!editT)editT=target();
+      clearTimeout(timer);timer=setTimeout(commit,700);
+    });
+    el.addEventListener('blur',function(){if(editT)commit();});
+    el.addEventListener('keydown',function(e){if(e.key==='Enter')el.blur();});
+  }
+  digits(amount,12,true);digits(orders,7,false);
+  async function commit(){
+    clearTimeout(timer);
+    if(saving){again=true;return;}
+    var t=editT||target();editT=null;
+    var date=t.y+'-'+pad(t.m)+'-01',amt=num(amount),ord=num(orders);
+    var ex=S.entries.filter(function(e){return e.kind==='omzet'&&e.date===date;})[0];
+    var lp=S.entries.filter(function(e){return e.kind==='laporan'&&e.date===date;})[0];
+    if(lp&&lp.orders&&ord===lp.orders&&!(ex&&ex.orders))ord=0;
+    var id=ex?ex.id:idFor[date];
+    if(!id&&!amt&&!ord)return;
+    if(ex&&ex.amount===amt&&ex.orders===ord)return;
+    var rec={kind:'omzet',amount:amt,orders:ord,gross:0,date:date,tag:'',note:'',createdAt:ex&&ex.createdAt?ex.createdAt:Date.now()};
+    saving=true;showErr('');
+    try{
+      if(id)await backend.update(id,rec);
+      else{var r=await backend.add(rec);if(r&&r.id)idFor[date]=r.id;}
+      toast('Tersimpan');
+    }catch(x){showErr('Belum bisa menyimpan. Coba lagi sebentar lagi.');}
+    saving=false;
+    if(again){again=false;editT=target();commit();}
+  }
+  function pcText(el,cur,prev,nPrev){
+    var c=chg(cur,prev);
+    el.className='pc '+(cur>0?chgClass(c):'');
+    el.textContent=cur>0?(c===null?'Belum ada pembanding '+nPrev:fmtChg(c)+' dibanding '+nPrev):'';
+  }
+  var repStatus=h('p',{class:'cap',role:'status'}),repOut=h('div',{class:'stack tight'}),repCap=h('p',{class:'cap'});
+  var fileIn=h('input',{type:'file',id:'rep-file',class:'vh',accept:'.csv,.xlsx,.xls,text/csv'});
+  var repLabel=h('label',{class:'btn soft'},'Pilih file laporan',fileIn);
+  var repIdFor={};
+  function repSet(msg,bad){repStatus.textContent=msg;repStatus.className=bad?'ferr':'cap';}
+  fileIn.addEventListener('change',async function(){
+    var f=fileIn.files&&fileIn.files[0];
+    if(!f)return;
+    var t=target(),date=t.y+'-'+pad(t.m)+'-01';
+    repSet('Membaca '+f.name+'…');
+    try{
+      var res=parseReport(await readSheet(f));
+      if(res.error){repSet(res.error,true);fileIn.value='';return;}
+      var ex=S.entries.filter(function(e){return e.kind==='laporan'&&e.date===date;})[0];
+      var id=ex?ex.id:repIdFor[date];
+      var rec={kind:'laporan',rows:res.rows,fname:f.name,amount:0,orders:res.orders||0,gross:0,date:date,tag:'',note:'',createdAt:ex&&ex.createdAt?ex.createdAt:Date.now()};
+      if(id)await backend.update(id,rec);
+      else{var r=await backend.add(rec);if(r&&r.id)repIdFor[date]=r.id;}
+      var nv=res.rows.reduce(function(a,r){return a+r.vars.length;},0);
+      repSet(res.rows.length+' SKU induk'+(nv?' dan '+nv+' variasi':'')+' terbaca dari '+f.name+'.'+(res.noName?' Nama variasi tidak ditemukan di file, variasi diberi nomor.':'')+' '+(res.info||''));
+    }catch(x){
+      repSet(x&&x.message==='nolib'?'File Excel belum bisa dibaca di sini. Simpan laporan sebagai CSV lalu pilih lagi.':'File tidak bisa dibaca. Coba simpan ulang sebagai CSV atau Excel (.xlsx).',true);
+    }
+    fileIn.value='';
+  });
+  function renderReport(t,date,cur){
+    repCap.textContent='Impor laporan penjualan '+MONTHS[t.m-1]+' '+t.y+' (CSV atau Excel). Total terjual diambil dari baris SKU induk, variasinya hanya dijabarkan. Modal, admin Shopee, biaya lain, dan keuntungan bersih dihitung dari data SKU di menu Modal.';
+    repOut.replaceChildren();
+    var doc=S.entries.filter(function(e){return e.kind==='laporan'&&e.date===date;})[0];
+    if(!doc){repOut.append(h('p',{class:'cap'},'Belum ada laporan untuk bulan ini.'));return;}
+    var rc=reportCalc(doc);
+    var del=h('button',{type:'button',class:'linkbtn dl'},'Hapus laporan'),armed=false;
+    del.addEventListener('click',function(){
+      if(!armed){armed=true;del.textContent='Ketuk lagi untuk menghapus';setTimeout(function(){armed=false;del.textContent='Hapus laporan';},3000);return;}
+      backend.remove(doc.id).then(function(){repSet('Laporan dihapus.');}).catch(function(){repSet('Belum bisa menghapus laporan.',true);});
+    });
+    repOut.append(
+      h('div',{class:'calc'},
+        cl('Total terjual',fmtNum(rc.qty)+' pcs'),
+        rc.hasSales?cl('Penjualan per SKU',rp(rc.sales)):null,
+        cl('Omzet',rp(cur.omzet)),
+        cl('Modal','−'+rp(cur.modal)),
+        cl('Admin, biaya proses & lain','−'+rp(cur.fee)),
+        cl('Biaya operasional','−'+rp(cur.biaya)),
+        cl('Keuntungan bersih',signed(cur.net),true)),
+      h('p',{class:'cap'},doc.fname?'Dari file '+doc.fname+'.':''));
+    if(rc.miss)repOut.append(h('p',{class:'cap'},rc.miss+' SKU belum cocok dengan menu Modal, modalnya dihitung Rp 0. Samakan nama SKU di menu Modal dengan Nama Variasi di laporan.'));
+    if(!cur.omzet)repOut.append(h('p',{class:'cap'},'Isi omzet bulan ini di atas supaya keuntungan bersih terhitung.'));
+    var head=['SKU','Terjual'].concat(rc.hasSales?['Penjualan','Modal','Laba']:['Modal']);
+    var tb=h('tbody'),lines=0,hidden=0;
+    function line(cls,name,qty,modal,laba,ok,sales){
+      if(lines>=300){hidden++;return null;}
+      lines++;
+      var nameTd=h('td',{},name);
+      var cells=[nameTd,h('td',{},fmtNum(qty))];
+      if(rc.hasSales)cells.push(h('td',{},sales>0?rp(sales):'–'));
+      cells.push(h('td',{},ok?rp(modal):'–'));
+      if(rc.hasSales){
+        var lt=h('td',{},laba===null||!ok?'–':signed(laba));
+        if(laba!==null&&ok&&sales>0){
+          var pr=laba/sales*100;
+          lt.append(h('span',{class:'lp '+(pr<0?'bad':'good')},(pr<0?'−':'')+Math.abs(pr).toFixed(1).replace('.',',')+'%'));
+        }
+        cells.push(lt);
+      }
+      var tr=h.apply(null,['tr',{class:cls}].concat(cells));
+      cells.forEach(function(c,i){c.setAttribute('data-l',head[i]);});
+      tb.append(tr);
+      return tr;
+    }
+    rc.groups.forEach(function(g){
+      var nv=g.vars.length;
+      var tr=line('pr'+(nv?' tg':''),g.label,g.qty,g.modal,g.laba,nv?g.modal>0:g.matched,g.sEff);
+      if(!tr||!nv)return;
+      var first=tr.firstChild,kids=[],open=false;
+      var caret=h('span',{class:'cv','aria-hidden':'true'},'▸');
+      first.prepend(caret,' ');
+      first.append(h('span',{class:'nvar'},' ('+nv+' variasi)'));
+      tr.setAttribute('role','button');tr.setAttribute('tabindex','0');tr.setAttribute('aria-expanded','false');
+      g.vars.forEach(function(v){
+        var vt=line('vr','↳ '+v.label,v.qty,v.modal,v.laba,v.matched,v.sEff);
+        if(vt){vt.hidden=true;kids.push(vt);}
+      });
+      function toggle(){
+        open=!open;
+        tr.setAttribute('aria-expanded',open?'true':'false');
+        caret.textContent=open?'▾':'▸';
+        kids.forEach(function(k){k.hidden=!open;});
+      }
+      tr.addEventListener('click',toggle);
+      tr.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});
+    });
+    repOut.append(
+      h('div',{class:'tbl'},h('table',{},
+        h('thead',{},h.apply(null,['tr',{}].concat(head.map(function(x){return h('th',{},x);})))),tb)),
+      h('p',{class:'cap'},'Ketuk baris SKU induk untuk melihat variasi warna dan ukurannya. Variasi hanya rincian dan tidak dijumlahkan lagi.'+(hidden?' Dan '+hidden+' baris lainnya.':'')),
+      del);
+  }
+  var repCard=h('section',{class:'card form'},
+    h('h3',{},'Laporan penjualan per SKU'),repCap,
+    h('div',{class:'actions'},repLabel),repStatus,repOut);
+  var el=h('div',{class:'stack'},backLink(),
+    h('div',{class:'ptitle'},icon('ico2','omzet'),h('div',{},h('h2',{tabindex:'-1',id:'ptitle'},'Omzet'),sub)),
+    h('div',{class:'duo'},
+      h('div',{class:'box'},lLabel,lVal),
+      h('div',{class:'box'},rLabel,h('div',{class:'bare'},h('span',{},'Rp'),amount),pc1)),
+    h('div',{class:'duo'},
+      h('div',{class:'box'},oLL,oLV),
+      h('div',{class:'box'},oRL,h('div',{class:'bare'},orders),pc2)),
+    err,
+    repCard,
+    h('section',{class:'card'},
+      h('h3',{},'Kenaikan omzet dan pesanan'),
+      h('p',{class:'cap'},'Dibanding bulan sebelumnya'),
+      h('div',{role:'group','aria-label':'Perubahan omzet dan pesanan 6 bulan terakhir, dibanding bulan sebelumnya'},chart),
+      h('div',{class:'legend'},
+        h('span',{class:'lg'},h('i',{class:'sw o'}),'Warna ini untuk omzet'),
+        h('span',{class:'lg'},h('i',{class:'sw q'}),'Warna ini untuk jumlah pesanan')),
+      sumLine));
+  return {el:el,update:function(){
+    var t=target(),p=shiftM(t.y,t.m,-1),cur=monthSum(t.y,t.m),prev=monthSum(p.y,p.m);
+    var isCur=t.y===CUR_Y&&t.m===CUR_M;
+    var nThis=isCur?'bulan ini':MONTHS[t.m-1]+' '+t.y,nPrev=isCur?'bulan lalu':MONTHS[p.m-1]+' '+p.y;
+    sub.textContent=MONTHS[t.m-1]+' '+t.y;
+    lLabel.textContent='Omzet '+nPrev;lVal.textContent=rp(prev.omzet);
+    rLabel.textContent='Omzet '+nThis;
+    oLL.textContent='Pesanan '+nPrev;oLV.textContent=fmtNum(prev.oOrders);
+    oRL.textContent='Pesanan '+nThis;
+    var dKey=t.y+'-'+pad(t.m)+'-01';
+    var exM=S.entries.filter(function(e){return e.kind==='omzet'&&e.date===dKey;})[0];
+    var lapD=S.entries.filter(function(e){return e.kind==='laporan'&&e.date===dKey;})[0];
+    var lapSales=lapD?lapD.rows.reduce(function(a,x){return a+(x.sales||0);},0):0;
+    if(document.activeElement!==amount){
+      amount.value=exM&&exM.amount?fmtNum(exM.amount):'';
+      amount.placeholder=!(exM&&exM.amount)&&lapSales?fmtNum(lapSales):'0';
+    }
+    if(document.activeElement!==orders)orders.value=cur.oOrders?String(cur.oOrders):'';
+    pcText(pc1,cur.omzet,prev.omzet,nPrev);
+    pcText(pc2,cur.oOrders,prev.oOrders,nPrev);
+    var pts=[],i;
+    for(i=5;i>=0;i--){
+      var a=shiftM(t.y,t.m,-i),b=shiftM(t.y,t.m,-i-1),A=monthSum(a.y,a.m),B=monthSum(b.y,b.m);
+      pts.push({m:a.m,y:a.y,o:chg(A.omzet,B.omzet),q:chg(A.oOrders,B.oOrders)});
+    }
+    var maxA=Math.max.apply(null,[1].concat(pts.map(function(x){return Math.max(x.o===null?0:Math.abs(x.o),x.q===null?0:Math.abs(x.q));})));
+    chart.replaceChildren();
+    pts.forEach(function(x,idx){
+      var up=h('div',{class:'up'}),dn=h('div',{class:'dn'});
+      [['o',x.o],['q',x.q]].forEach(function(s){
+        var c=s[1];
+        if(c===null||c===0)return;
+        (c>0?up:dn).append(h('span',{class:'sb '+s[0],style:'height:'+Math.max(3,Math.abs(c)/maxA*56).toFixed(0)+'px'}));
+      });
+      if(x.o===null&&x.q===null)up.append(h('span',{class:'pv'},'\u2013'));
+      function d(n,c){return n+' '+(c===null?'belum ada pembanding':(c>0?'naik ':c<0?'turun ':'sama, ')+fmtPct(c).replace(/^[+\u2212]/,''));}
+      var desc=MONTHS[x.m-1]+' '+x.y+': '+d('omzet',x.o)+', '+d('pesanan',x.q)+' dibanding bulan sebelumnya';
+      chart.append(h('div',{class:'mcol'+(idx===5?' now':''),role:'img','aria-label':desc},up,h('div',{class:'base'}),dn,h('span',{class:'lab'},MON[x.m-1])));
+    });
+    var last=pts[5];
+    sumLine.textContent=MONTHS[last.m-1]+': omzet '+fmtChg(last.o)+', pesanan '+fmtChg(last.q);
+    renderReport(t,dKey,cur);
+  }};
+}
+function viewBersih(){
+  var bigWrap=h('div'),calc=h('section',{class:'card calc'});
+  var chart=chartCard('Penghasilan bersih per bulan, '+S.year);
+  return {el:h('div',{class:'stack'},backLink(),pageTitle('bersih','Penghasilan bersih','Omzet − modal − biaya operasional'),
+      h('section',{class:'hero'},h('p',{class:'hlabel'},'Penghasilan bersih'),bigWrap),calc,chart.el),
+    update:function(){
+      var s=sumsOf(periodList()),ms=monthlySums();
+      bigWrap.replaceChildren(bigMoney(s.net));
+      calc.replaceChildren(
+        cl('Omzet',rp(s.omzet)),
+        cl('Modal','−'+rp(s.modal)),
+        cl('Admin, biaya proses & lain','−'+rp(s.fee)),
+        cl('Biaya operasional','−'+rp(s.biaya)),
+        cl('Penghasilan bersih',signed(s.net),true));
+      chart.el.querySelector('h3').textContent='Penghasilan bersih per bulan, '+S.year;
+      chart.set(ms.map(function(x){return x.net;}),ms.map(hasData),signed);
+    }};
+}
+function viewPerforma(){
+  var grid=h('div',{class:'plain-stats'});
+  var chart=chartCard('Pesanan per bulan, '+S.year),cmp=h('p',{class:'cap'}),topCard=h('section',{class:'card top'});
+  var extra=h('section',{class:'card'},h('h3',{},'Perbandingan'),cmp);
+  return {el:h('div',{class:'stack'},backLink(),pageTitle('performa','Performa toko','Seberapa laris dan seberapa untung'),grid,topCard,chart.el,extra),
+    update:function(){
+      var s=sumsOf(periodList()),ms=monthlySums();
+      grid.replaceChildren(
+        h('div',{class:'pstat'},h('span',{},'Total pesanan'),h('b',{},fmtNum(s.oOrders)),h('i',{},periodName())),
+        h('div',{class:'pstat'},h('span',{},'Omzet per pesanan'),h('b',{},s.oOrders?rp(s.omzet/s.oOrders):'–'),h('i',{},'omzet ÷ pesanan')),
+        h('div',{class:'pstat'},h('span',{},'Margin bersih'),h('b',{},pct(s.net,s.omzet)),h('i',{},'bersih ÷ omzet')),
+        h('div',{class:'pstat'},h('span',{},'Bersih per pesanan'),h('b',{},s.oOrders?signed(s.net/s.oOrders):'–'),h('i',{},'setelah modal dan biaya')));
+      renderTop(topCard,periodList());
+      chart.el.querySelector('h3').textContent='Pesanan per bulan, '+S.year;
+      chart.set(ms.map(function(x){return x.oOrders;}),ms.map(function(x){return x.nOmzet>0;}),function(v){return fmtNum(v);},'pesanan');
+      var best=-1;
+      ms.forEach(function(x,i){if(hasData(x)&&(best<0||x.net>ms[best].net))best=i;});
+      var parts=[];
+      if(best>=0)parts.push('Bulan terbaik di '+S.year+': '+MONTHS[best]+', bersih '+signed(ms[best].net)+'.');
+      if(S.month>=1){
+        var pm=S.month-1,py=S.year;
+        if(pm===0){pm=12;py--;}
+        var P=monthSum(py,pm);
+        if(P.nOmzet>0){
+          var d=s.oOrders-P.oOrders;
+          parts.push('Pesanan '+(d>0?'naik '+fmtNum(d):d<0?'turun '+fmtNum(-d):'sama')+' dibanding '+MONTHS[pm-1]+' '+py+' ('+fmtNum(P.oOrders)+' pesanan).');
+        }
+      }
+      if(!parts.length)parts.push('Belum cukup data. Isi omzet dan pesanan di menu Omzet dulu.');
+      cmp.textContent=parts.join(' ');
+    }};
+}
+function viewModal(){
+  var qtyTimer=null,qtyT=null,qtyCache={},idFor={},queue=Promise.resolve(),rowRefs={},grpRefs={},sumRefs={},openP={},lastSig='',costTimers={};
+  var sub=h('p',{class:'cap'}),qtyNote=h('p',{class:'cap'});
+  var dl=h('datalist',{id:'mb-parents'});
+  var nameIn=h('input',{id:'mb-name',class:'inp',autocomplete:'off',list:'mb-parents',placeholder:'mis. Basic'});
+  var colorsIn=h('input',{id:'mb-colors',class:'inp',autocomplete:'off',placeholder:'Black, White'});
+  var sizesIn=h('input',{id:'mb-sizes',class:'inp',autocomplete:'off',placeholder:'S, M'});
+  var costIn=h('input',{id:'mb-cost',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var priceIn=h('input',{id:'mb-price',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var admIn=h('input',{id:'mb-adm',inputmode:'decimal',autocomplete:'off',placeholder:'0'});
+  var otherIn=h('input',{id:'mb-other',inputmode:'numeric',autocomplete:'off',placeholder:'0'});
+  var miscIn=h('input',{id:'mb-misc',inputmode:'numeric',autocomplete:'off'});
+  var hint=h('p',{class:'cap'}),err=h('p',{class:'ferr',role:'alert',hidden:true});
+  var apply=h('button',{type:'button',class:'btn primary'},'Buat SKU');
+  var listBox=h('div',{class:'stack'});
+  function showErr(m){err.textContent=m;err.hidden=!m;}
+  function combos(){
+    var P=slug(nameIn.value),C=splitList(colorsIn.value),Z=splitList(sizesIn.value),out=[];
+    if(!P)return out;
+    (C.length?C:['']).forEach(function(c){(Z.length?Z:['']).forEach(function(z){
+      out.push({parent:P,color:c,size:z,code:[P,c,z].filter(Boolean).join('-')});
+    });});
+    return out;
+  }
+  function preview(){
+    var cs=combos(),n=cs.length;
+    hint.textContent=n?'Akan membuat '+n+' SKU: '+cs.slice(0,3).map(function(c){return c.code;}).join(', ')+(n>3?', …':''):'Isi SKU induk dulu.';
+    apply.textContent=n?'Buat '+n+' SKU':'Buat SKU';
+  }
+  [nameIn,colorsIn,sizesIn].forEach(function(i){i.addEventListener('input',preview);});
+  bindNum(costIn,12,true);bindNum(priceIn,12,true);bindNum(miscIn,12,true);
+  var tTimer;
+  function saveTarif(){
+    clearTimeout(tTimer);
+    if(admIn.value===''||otherIn.value==='')return;
+    var T=targetYM(),ym=T.y+'-'+pad(T.m),cur=tarifAt(ym),a=parseDec(admIn),o=num(otherIn);
+    if(a===cur.adm&&o===cur.other)return;
+    enqueue(async function(){
+      var ex=S.entries.filter(function(e){return e.kind==='tarif'&&e.tag===ym;})[0];
+      var rec={kind:'tarif',adm:a,other:o,amount:0,orders:0,gross:0,date:'',tag:ym,note:'',createdAt:Date.now()};
+      if(ex)await backend.update(ex.id,rec);else await backend.add(rec);
+      toast('Tarif tersimpan, berlaku mulai '+MONTHS[T.m-1]+' '+T.y);
+    });
+  }
+  function typed(){clearTimeout(tTimer);tTimer=setTimeout(saveTarif,1200);}
+  bindNum(otherIn,12,true,typed,saveTarif);bindDec(admIn,typed,saveTarif);
+  function paintTarif(){
+    var T=targetYM(),t=tarifAt(T.y+'-'+pad(T.m));
+    if(document.activeElement!==admIn)admIn.value=fmtDec(t.adm);
+    if(document.activeElement!==otherIn)otherIn.value=fmtNum(t.other);
+  }
+
+  apply.addEventListener('click',async function(){
+    if(busy)return;
+    var cost=num(costIn),cs=combos();
+    if(!cs.length){showErr('Isi SKU induk dulu.');nameIn.focus();return;}
+    if(!cost){showErr('Isi harga modalnya dulu.');costIn.focus();return;}
+    if(cs.length>120){showErr('Maksimal 120 SKU sekali buat. Kurangi warna atau ukurannya.');return;}
+    var byCode={};skuAll().forEach(function(e){byCode[e.code]=e;});
+    showErr('');busy=true;apply.disabled=true;
+    try{
+      for(var i=0;i<cs.length;i++){
+        var c=cs[i],ex=byCode[c.code];
+        var extra={cost:cost};
+        if(num(priceIn))extra.price=num(priceIn);
+        if(num(miscIn))extra.misc=num(miscIn);
+        if(ex)await backend.update(ex.id,skuRec(Object.assign({},ex,extra)));
+        else await backend.add(skuRec(Object.assign({code:c.code,parent:c.parent,color:c.color,size:c.size},extra)));
+      }
+      nameIn.value='';colorsIn.value='';sizesIn.value='';costIn.value='';priceIn.value='';miscIn.value='';preview();
+      toast(cs.length+' SKU tersimpan');
+    }catch(x){showErr('Belum bisa menyimpan. Coba lagi sebentar lagi.');}
+    busy=false;apply.disabled=false;refresh();
+  });
+
+  function curSku(id){return S.entries.filter(function(e){return e.id===id;})[0];}
+  function terjualDoc(date){return S.entries.filter(function(e){return e.kind==='terjual'&&e.date===date;})[0];}
+  function enqueue(fn){queue=queue.then(fn).catch(function(){showErr('Belum bisa menyimpan. Coba lagi sebentar lagi.');});}
+  var FIELDS=[
+    {k:'cost',label:'Harga modal',pre:'Rp',kind:'money'},
+    {k:'price',label:'Harga jual',pre:'Rp',kind:'money'},
+    {k:'misc',label:'Biaya lain',pre:'Rp',kind:'money'}
+  ];
+  function paintCalc(box,refs){
+    var vals={},varied=false;
+    FIELDS.forEach(function(f){
+      var el=refs[f.k];
+      if(el.value===''&&el.placeholder==='Beda-beda')varied=true;
+      vals[f.k]=readVal(el,f);
+    });
+    var T=targetYM(),tr=tarifAt(T.y+'-'+pad(T.m));vals.adm=tr.adm;vals.other=tr.other;
+    box.replaceChildren();
+    if(varied||!vals.price){
+      box.append(h('span',{class:'cap'},varied?'Harga beda-beda, ketuk satu SKU untuk lihat margin.':'Isi harga jual untuk melihat harga setelah admin dan margin.'));
+      return;
+    }
+    var adm=vals.price*vals.adm/100,after=vals.price-adm-vals.other-vals.misc,margin=after-vals.cost,pc=margin/vals.price*100;
+    box.append(
+      h('div',{class:'rc'},h('span',{class:'rl'},'Harga setelah potong admin & biaya proses'),h('b',{},rp(after)),h('i',{},'admin '+rp(adm)+' + biaya proses '+rp(vals.other)+(vals.misc?' + biaya lain '+rp(vals.misc):''))),
+      h('div',{class:'rc'},h('span',{class:'rl'},'Margin bersih per pcs (setelah modal)'),
+        h('b',{class:margin<0?'bad':'good'},signed(margin)),
+        h('i',{class:margin<0?'bad':'good'},(pc<0?'−':'')+Math.abs(pc).toFixed(1).replace('.',',')+'% dari harga jual')));
+  }
+  function readVal(el,f){return f.kind==='dec'?parseDec(el):num(el);}
+  function setVal(el,f,n){el.value=f.kind==='dec'?fmtDec(n):(n?fmtNum(n):'');}
+  function mkInput(id,f){
+    var inp=h('input',{id:id,inputmode:f.kind==='dec'?'decimal':'numeric',autocomplete:'off',placeholder:'0'});
+    return inp;
+  }
+  function bindField(inp,f,onInput,onBlur){
+    if(f.kind==='dec')bindDec(inp,onInput,onBlur);else bindNum(inp,12,true,onInput,onBlur);
+  }
+  function fieldBox(id,f,inp,sm){
+    return h('div',{class:'field sm'},h('label',{for:id},f.label),
+      h('div',{class:'bare sm'},f.pre?h('span',{},f.pre):null,inp,f.suf?h('span',{},f.suf):null));
+  }
+  function commitField(id,f){
+    var r=rowRefs[id],cur=curSku(id);
+    if(!r||!cur)return;
+    var v=readVal(r[f.k],f);
+    if((cur[f.k]||0)===v)return;
+    enqueue(async function(){
+      var latest=curSku(id)||cur,patch={};
+      patch[f.k]=v;
+      await backend.update(id,skuRec(Object.assign({},latest,patch)));
+      toast('Tersimpan');
+    });
+  }
+  function commitGroup(p,f){
+    var r=grpRefs[p];
+    if(!r)return;
+    var inp=r[f.k],all=skuAll().filter(function(e){return e.parent===p;});
+    if(!all.length)return;
+    var vals=all.map(function(e){return e[f.k]||0;});
+    var same=vals.every(function(x){return x===vals[0];});
+    var v=readVal(inp,f);
+    if(same&&vals[0]===v)return;
+    if(!same&&inp.value==='')return;
+    var list=all.filter(function(e){return (e[f.k]||0)!==v;});
+    enqueue(async function(){
+      for(var i=0;i<list.length;i++){
+        var latest=curSku(list[i].id)||list[i],patch={};
+        patch[f.k]=v;
+        await backend.update(latest.id,skuRec(Object.assign({},latest,patch)));
+      }
+      toast(f.label+' '+p+' diperbarui untuk '+list.length+' SKU');
+    });
+  }
+  function commitQty(){
+    clearTimeout(qtyTimer);
+    var t=qtyT||targetYM();qtyT=null;
+    var date=t.y+'-'+pad(t.m)+'-01',ym=date.slice(0,7),cache=qtyCache[ym]||(qtyCache[ym]={});
+    var any=false;
+    Object.keys(rowRefs).forEach(function(id){
+      if(rowRefs[id].dirty){cache[id]=num(rowRefs[id].qty);rowRefs[id].dirty=false;any=true;}
+    });
+    if(!any)return;
+    enqueue(async function(){
+      var ex=terjualDoc(date),id=ex?ex.id:idFor[date];
+      var rec={kind:'terjual',items:Object.assign({},ex?ex.items:{},cache),amount:0,orders:0,gross:0,date:date,tag:'',note:'',createdAt:ex&&ex.createdAt?ex.createdAt:Date.now()};
+      if(id)await backend.update(id,rec);
+      else{var r=await backend.add(rec);if(r&&r.id)idFor[date]=r.id;}
+      toast('Tersimpan');
+    });
+  }
+  function skuRow(e){
+    var id=e.id;
+    var del=h('button',{type:'button',class:'linkbtn dl'},'Hapus'),armed=false;
+    rowRefs[id]={dirty:false};
+    var boxes=[];
+    var calcBox=h('div',{class:'rcalc'});
+    rowRefs[id].calc=calcBox;
+    FIELDS.forEach(function(f){
+      var inp=mkInput(f.k+'-'+id,f);
+      rowRefs[id][f.k]=inp;
+      var key=id+f.k;
+      bindField(inp,f,function(){
+        paintCalc(calcBox,rowRefs[id]);
+        clearTimeout(costTimers[key]);costTimers[key]=setTimeout(function(){commitField(id,f);},700);
+      },function(){clearTimeout(costTimers[key]);commitField(id,f);});
+      boxes.push(fieldBox(f.k+'-'+id,f,inp));
+    });
+    del.addEventListener('click',function(){
+      if(!armed){armed=true;del.textContent='Ketuk lagi';setTimeout(function(){armed=false;del.textContent='Hapus';},3000);return;}
+      backend.remove(id).then(function(){toast('Terhapus');}).catch(function(){toast('Belum bisa menghapus.');});
+    });
+    return h('div',{class:'sku'},
+      h('div',{class:'sku-top'},h('span',{class:'sku-code'},e.code),del),
+      h.apply(null,['div',{class:'sku-fields'}].concat(boxes)),calcBox);
+  }
+  function buildList(skus){
+    listBox.replaceChildren();rowRefs={};grpRefs={};sumRefs={};
+    if(!skus.length){
+      listBox.append(h('div',{class:'empty'},h('strong',{},'Belum ada SKU'),
+        h('p',{},'Isi form di atas: SKU induk, warna dan ukurannya. Semua SKU turunannya langsung dibuat.')));
+      return;
+    }
+    var groups={};
+    skus.forEach(function(e){(groups[e.parent]=groups[e.parent]||[]).push(e);});
+    Object.keys(groups).sort().forEach(function(p){
+      var refs={},boxes=[];
+      var gCalc=h('div',{class:'rcalc'});
+      refs.calc=gCalc;
+      FIELDS.forEach(function(f){
+        var inp=mkInput('g-'+f.k+'-'+p,f);
+        refs[f.k]=inp;
+        var gk='g'+p+f.k;
+        bindField(inp,f,function(){
+          paintCalc(gCalc,grpRefs[p]);
+          clearTimeout(costTimers[gk]);costTimers[gk]=setTimeout(function(){commitGroup(p,f);},1000);
+        },function(){clearTimeout(costTimers[gk]);commitGroup(p,f);});
+        boxes.push(fieldBox('g-'+f.k+'-'+p,f,inp));
+      });
+      grpRefs[p]=refs;
+      var open=!!openP[p];
+      var caret=h('span',{class:'cv2','aria-hidden':'true'},open?'▾':'▸');
+      var sumEl=h('span',{class:'gs'});
+      sumRefs[p]=sumEl;
+      var head=h('button',{type:'button',class:'ghead gh','aria-expanded':open?'true':'false'},
+        caret,h('span',{class:'gl'},p,' ',sumEl),h('span',{},groups[p].length+' SKU'));
+      var body=h('div',{class:'gbody',hidden:!open});
+      body.append(h('div',{class:'gbulk'},h('span',{class:'bl'},'✎ Ubah massal semua SKU '+p+' (ketuk kolom, ketik angka, otomatis tersimpan)'),
+        h.apply(null,['div',{class:'sku-fields'}].concat(boxes)),gCalc,
+        h('i',{},'Angka yang kamu ketik di sini langsung dipakai untuk semua warna dan ukuran '+p+'. Kolom kosong berarti harganya beda-beda per SKU.')));
+      groups[p].forEach(function(e){body.append(skuRow(e));});
+      head.addEventListener('click',function(){
+        open=!open;openP[p]=open;body.hidden=!open;
+        head.setAttribute('aria-expanded',open?'true':'false');caret.textContent=open?'▾':'▸';
+      });
+      listBox.append(h('section',{class:'rows'},head,body));
+    });
+  }
+  var el=h('div',{class:'stack'},backLink(),
+    h('div',{class:'ptitle'},icon('ico2','modal'),h('div',{},h('h2',{tabindex:'-1',id:'ptitle'},'Modal'),sub)),
+    h('section',{class:'card form'},
+      h('h3',{},'Tambah SKU'),
+      h('p',{class:'cap'},'Isi sekali, semua kombinasi warna dan ukuran langsung dibuat dengan harga yang sama. Daftar di bawah ringkas per SKU induk: ketuk untuk membuka dan mengubah harganya sekaligus. Nama SKU dicocokkan dengan kolom Nama Variasi di laporan penjualan.'),
+      fld('SKU induk','mb-name',nameIn),dl,
+      fld('Warna (pisahkan dengan koma)','mb-colors',colorsIn),
+      fld('Ukuran (pisahkan dengan koma)','mb-sizes',sizesIn),
+      h('div',{class:'field'},h('label',{for:'mb-cost'},'Harga modal'),h('div',{class:'moneybox small'},h('span',{},'Rp'),costIn)),
+      h('div',{class:'two'},
+        h('div',{class:'field'},h('label',{for:'mb-price'},'Harga jual'),h('div',{class:'moneybox small'},h('span',{},'Rp'),priceIn)),
+        h('div',{class:'field'},h('label',{for:'mb-adm'},h('span',{},'Admin Shopee '),h('span',{class:'opt'},'(%)')),h('div',{class:'moneybox small'},admIn,h('span',{},'%')))),
+      h('div',{class:'two'},
+        h('div',{class:'field'},h('label',{for:'mb-other'},'Biaya proses pesanan'),h('div',{class:'moneybox small'},h('span',{},'Rp'),otherIn)),
+        h('div',{class:'field'},h('label',{for:'mb-misc'},'Biaya lain'),h('div',{class:'moneybox small'},h('span',{},'Rp'),miscIn))),
+      h('p',{class:'cap'},'Admin Shopee dan biaya proses berlaku untuk semua SKU dan tersimpan otomatis. Kalau diubah, berlaku mulai bulan yang dipilih dan seterusnya.'),
+      hint,err,apply),
+    h('div',{class:'stack tight'},h('div',{class:'lhead'},h('h3',{},'Daftar SKU')),qtyNote),
+    listBox);
+  return {el:el,update:function(){
+    var t=targetYM(),date=t.y+'-'+pad(t.m)+'-01',ym=date.slice(0,7),skus=skuAll();
+    paintTarif();
+    sub.textContent=MONTHS[t.m-1]+' '+t.y;
+    qtyNote.textContent='Ketuk SKU induk untuk mengubah harga semua warna dan ukurannya. Jumlah terjual diambil dari laporan penjualan yang diimpor di menu Omzet. Modal = harga modal × terjual; modal, admin Shopee, dan biaya lain ikut mengurangi penghasilan bersih. Harga jual dipakai kalau laporan tidak punya angka penjualan.';
+    var parents=[];
+    skus.forEach(function(e){if(parents.indexOf(e.parent)<0)parents.push(e.parent);});
+    dl.replaceChildren();
+    parents.forEach(function(p){dl.append(h('option',{value:p}));});
+    preview();
+    var sig=skus.map(function(e){return e.id+':'+e.code;}).join('|');
+    if(sig!==lastSig||(!Object.keys(rowRefs).length&&skus.length)){buildList(skus);lastSig=sig;}
+    var doc=terjualDoc(date),cache=qtyCache[ym]||{};
+    skus.forEach(function(e){
+      var r=rowRefs[e.id];if(!r)return;
+      FIELDS.forEach(function(f){if(document.activeElement!==r[f.k])setVal(r[f.k],f,e[f.k]||0);});
+      paintCalc(r.calc,r);
+    });
+    parents.forEach(function(p){
+      var g=grpRefs[p];if(!g)return;
+      var mine=skus.filter(function(e){return e.parent===p;});
+      var parts=[];
+      FIELDS.forEach(function(f){
+        var vals=mine.map(function(e){return e[f.k]||0;});
+        var same=vals.every(function(x){return x===vals[0];});
+        if(document.activeElement!==g[f.k]){
+          if(same)setVal(g[f.k],f,vals[0]);else g[f.k].value='';
+          g[f.k].placeholder=same?'0':'Beda-beda';
+        }
+        if(same&&vals[0]&&(f.k==='cost'||f.k==='price'))parts.push((f.k==='cost'?'modal ':'jual ')+rp(vals[0]));
+      });
+      paintCalc(g.calc,g);
+      if(sumRefs[p])sumRefs[p].textContent=parts.length?'· '+parts.join(' · '):'';
+    });
+  }};
+}
+var BUILD={'dana-cair':viewCair,'omzet':viewOmzet,'penghasilan-bersih':viewBersih,'biaya-operasional':viewBiaya,'performa-toko':viewPerforma,'modal':viewModal};
+
+function route(){
+  var n=location.hash.replace('#','');
+  var home=!BUILD[n];
+  current=home?viewHome():BUILD[n]();
+  $('main').replaceChildren(current.el);
+  document.querySelector('.period').hidden=false;
+  current.update();
+  window.scrollTo(0,0);
+  var t=document.getElementById('ptitle');if(t)t.focus({preventScroll:true});
+  document.title='Little Homie';
+}
+function refresh(){
+  syncPeriod(false);renderBanner();
+  if(current)current.update();
+}
+
+/* ---------- sample data ---------- */
+function sampleRows(){
+  var t=new Date(),n=0;
+  function d(ago){return dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-ago));}
+  function first(k){var x=shiftM(t.getFullYear(),t.getMonth()+1,-k);return x.y+'-'+pad(x.m)+'-01';}
+  function base(){return {orders:0,gross:0,tag:'',note:'',sample:true,createdAt:Date.now()+(n++)};}
+  function c(ago,amount,orders,note,tag){return Object.assign(base(),{kind:'cair',amount:amount,orders:orders,date:d(ago),note:note,tag:tag});}
+  function o(k,amount,orders){return Object.assign(base(),{kind:'omzet',amount:amount,orders:orders,date:first(k)});}
+  function lap(k,rows){return Object.assign(base(),{kind:'laporan',fname:'laporan-contoh.csv',rows:rows,amount:0,date:first(k)});}
+  function bb(k,iklan,ams,lain){return Object.assign(base(),{kind:'biayabulan',iklan:iklan,ams:ams,lain:lain,amount:iklan+ams+lain,date:first(k)});}
+  return [
+    c(1,1186000,34,'Pencairan mingguan','Shopee'),
+    c(8,942000,27,'Pencairan mingguan','Shopee'),
+    c(4,610000,18,'Pencairan Tokopedia','Tokopedia'),
+    c(12,455000,12,'Pesanan lewat live','TikTok Shop'),
+    c(36,1320000,39,'Pencairan mingguan','Shopee'),
+    c(41,705000,21,'Pencairan Tokopedia','Tokopedia'),
+    o(0,3900000,115),o(1,4250000,120),o(2,3600000,98),o(3,3100000,91),
+    lap(0,[
+      {sku:'BASIC',qty:122,sales:2196000,vars:[{sku:'BASIC-MERAH-S',qty:34,sales:612000},{sku:'BASIC-BIRU-M',qty:28,sales:504000},{sku:'BASIC-PUTIH-S',qty:22,sales:396000},{sku:'BASIC-MERAH-M',qty:17,sales:306000},{sku:'BASIC-BIRU-S',qty:12,sales:216000},{sku:'BASIC-PUTIH-M',qty:9,sales:162000}]},
+      {sku:'POLKA',qty:48,sales:960000,vars:[{sku:'POLKA-PINK-M',qty:19,sales:380000},{sku:'POLKA-KUNING-S',qty:15,sales:300000},{sku:'POLKA-PINK-S',qty:8,sales:160000},{sku:'POLKA-KUNING-M',qty:6,sales:120000}]},
+      {sku:'SKU-TANPA-MODAL',qty:3,sales:45000,vars:[]}]),
+    bb(0,450000,250000,120000),bb(1,520000,300000,140000),bb(2,400000,220000,110000),bb(3,380000,200000,90000)
+  ];
+}
+async function addSamples(){
+  if(busy||!backend)return;
+  busy=true;
+  try{
+    var rows=sampleRows(),i,k;
+    for(i=0;i<rows.length;i++)await backend.add(rows[i]);
+    var defs=[['BASIC',['MERAH','BIRU','PUTIH'],['S','M'],8500],['POLKA',['PINK','KUNING'],['S','M'],9500]],made=[];
+    for(i=0;i<defs.length;i++){
+      var df=defs[i];
+      for(var a=0;a<df[1].length;a++)for(var b=0;b<df[2].length;b++){
+        var code=df[0]+'-'+df[1][a]+'-'+df[2][b];
+        var r=await backend.add(skuRec({code:code,parent:df[0],color:df[1][a],size:df[2][b],cost:df[3],sample:true}));
+        made.push(r&&r.id);
+      }
+    }
+    var t=new Date();
+    for(k=0;k<3;k++){
+      var m=shiftM(t.getFullYear(),t.getMonth()+1,-k),items={};
+      made.forEach(function(id,ix){if(id)items[id]=Math.max(1,Math.round((16-ix)*(1-k*0.1)));});
+      await backend.add({kind:'terjual',items:items,amount:0,orders:0,gross:0,date:m.y+'-'+pad(m.m)+'-01',tag:'',note:'',sample:true,createdAt:Date.now()+k});
+    }
+    toast('Data contoh ditambahkan');
+  }catch(e){toast('Belum bisa menambah data contoh.');}
+  busy=false;
+}
+async function removeSamples(){
+  if(busy||!backend)return;
+  busy=true;
+  try{
+    var s=S.entries.filter(function(e){return e.sample;});
+    for(var i=0;i<s.length;i++)await backend.remove(s[i].id);
+    toast('Data contoh dihapus');
+  }catch(e){toast('Belum bisa menghapus data contoh.');}
+  busy=false;
+}
+
+/* ---------- follow the calendar ---------- */
+function tick(){
+  var n=new Date(),y=n.getFullYear(),m=n.getMonth()+1;
+  if(y!==CUR_Y||m!==CUR_M){CUR_Y=y;CUR_M=m;S.year=y;S.month=m;refresh();}
+}
+
+/* ---------- start ---------- */
+async function init(){
+  buildPeriod();
+  route();
+  window.addEventListener('hashchange',route);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
+  window.addEventListener('focus',tick);
+  setInterval(tick,60000);
+  setTimeout(function(){if(!fresh){S.stale=true;refresh();}},10000);
+  var be=null;
+  try{
+    if(window.claude&&typeof window.claude.use==='function'){
+      var db=await window.claude.use('db'),user=await window.claude.use('user');
+      var uid=user?await user.id():null;
+      if(db&&uid)be=dbBackend(db,uid);
+    }
+  }catch(e){be=null;}
+  backend=be||localBackend();
+  backend.subscribe(function(rows,meta){
+    S.entries=rows.map(norm).filter(Boolean);
+    S.costMap={};S.skuById={};S.costIdx={};S.varIdx={};S.codeById={};
+    S.entries.forEach(function(e){if(e.kind==='sku'){S.costMap[e.id]=e.cost;var info={code:e.code,cost:e.cost,parent:e.parent,price:e.price,adm:e.adm,other:e.other,misc:e.misc};S.skuById[e.id]=info;
+        S.costIdx[keyOf(e.code)]=info;S.codeById[e.id]=e.code;
+        [keyOf(e.color+e.size),keyOf(e.size+e.color)].forEach(function(vk,ix,arr){
+          if(!vk||(ix===1&&vk===arr[0]))return;
+          (S.varIdx[vk]=S.varIdx[vk]||[]).push(info);
+        });
+      }
+    });
+    S.loaded=true;S.err=false;
+    if(!meta||!meta.fromCache){fresh=true;S.stale=false;}
+    refresh();
+  },function(){S.err=true;S.loaded=true;refresh();});
+}
+init();
+})();
+</script>
+
+</body></html>
